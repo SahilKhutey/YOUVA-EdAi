@@ -38,6 +38,11 @@ Method: (1) the inventory reads decorator metadata for all 132 routes; (2) every
 ## Other fixes from this review
 - The leaderboard returned the top 50 users in the system, **including email addresses and user ids**, to any logged-in student. It now returns only classmates (teachers: their own students), students only, display names only.
 - The floating AI chat widget on every page is hidden unless `NEXT_PUBLIC_ENABLE_AI_MENTOR=true`, and chat text is HTML-escaped before display (it was inserted as raw HTML).
+- `GET /users/me` returned the full user record including the bcrypt `password` hash; it now uses `SAFE_USER_SELECT`. `PATCH /users/profile` now validates input via `UpdateProfileDto` (including 8–72 char passwords and allowed `cognitiveLevel` values).
+- `GET /analytics/ai-report` and `POST /assessment/start` called Gemini without `AiFeaturesGuard`; both are now blocked unless `ENABLE_AI_FEATURES=true`. Note: the non-pilot certification exam (`POST /assessment/:sessionId/submit`) still trusts client-supplied `isCorrect` flags and should not be enabled for pilots.
+- `POST /practice/generate`, `POST /practice/submit`, and `PATCH /auth/complete-onboarding` now use class-validator DTOs.
+- `POST /teacher/classes/:id/enroll` now requires every enrolled ID or email to belong to an existing `STUDENT` account (preventing teachers from enrolling admins or other teachers into their scope).
+- `POST /teacher/students/:studentId/topics/:topicId/difficulty` now verifies the target student (`STUDENT`) and topic exist before creating/updating mastery or writing an override log.
 
 ## Not covered
 Business-logic abuse (for example repeated forum replies earning points), AI prompt manipulation, and the line-by-line behaviour of the roughly 50 routes that use only the caller's own identity and take no id-like input.

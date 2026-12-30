@@ -2,31 +2,44 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/context/AuthContext";
 import Link from "next/link";
-import api from "@/lib/axios";
-import { Sparkles, ArrowRight } from "lucide-react";
+import { Sparkles } from "lucide-react";
+import { demoLoginsEnabled } from "@/lib/features.mjs";
 
 export default function RegisterPage() {
   const { register, login } = useAuth();
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState("STUDENT"); // Default role
+  const [gradeLevel, setGradeLevel] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
+  const showDemos = demoLoginsEnabled(process.env.NEXT_PUBLIC_SHOW_DEMO_LOGINS);
 
   useEffect(() => setIsMounted(true), []);
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    if (password.length < 8) {
+      setError("Password must be at least 8 characters long.");
+      return;
+    }
     setLoading(true);
     try {
-      await api.post("/auth/register", { email, password, role });
-      await register(email, password);
+      await register(email, password, name, gradeLevel);
     } catch (err: any) {
-      console.error(err);
-      alert("Registration failed. Please try again.");
-      setError(err.response?.data?.message || "Registration failed"); // Keep original error message for display
+      const status = err?.response?.status;
+      const serverMsg = err?.response?.data?.message;
+      if (!err?.response) {
+        setError("Cannot reach the server. Please check your connection and try again.");
+      } else if (status === 429) {
+        setError("Too many registration attempts. Please wait a minute and try again.");
+      } else if (Array.isArray(serverMsg)) {
+        setError(serverMsg.join(" "));
+      } else {
+        setError(serverMsg || "Registration failed. Please check your details and try again.");
+      }
     } finally {
       setLoading(false);
     }
@@ -94,6 +107,24 @@ export default function RegisterPage() {
             <div className="space-y-5">
               <div className="relative group">
                 <input
+                  id="name"
+                  type="text"
+                  maxLength={100}
+                  className="peer w-full h-[54px] px-4 clay-input text-base text-slate-900 placeholder-transparent focus:outline-none"
+                  placeholder="Full name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+                <label
+                  htmlFor="name"
+                  className="absolute left-4 top-4 text-slate-500 transition-all pointer-events-none peer-placeholder-shown:text-base peer-placeholder-shown:top-4 peer-focus:-translate-y-6 peer-focus:text-xs peer-focus:text-[#1a73e8]"
+                >
+                  Full name (optional)
+                </label>
+              </div>
+
+              <div className="relative group">
+                <input
                   id="email"
                   type="email"
                   required
@@ -115,6 +146,8 @@ export default function RegisterPage() {
                   id="password"
                   type="password"
                   required
+                  minLength={8}
+                  maxLength={72}
                   className="peer w-full h-[54px] px-4 clay-input text-base text-slate-900 placeholder-transparent focus:outline-none"
                   placeholder="Password"
                   value={password}
@@ -124,31 +157,31 @@ export default function RegisterPage() {
                   htmlFor="password"
                   className="absolute left-4 top-4 text-slate-500 transition-all pointer-events-none peer-placeholder-shown:text-base peer-placeholder-shown:top-4 peer-focus:-translate-y-6 peer-focus:text-xs peer-focus:text-[#1a73e8]"
                 >
-                  Password
+                  Password (8+ characters)
                 </label>
               </div>
 
-              <div className="space-y-2 pt-2">
-                <span className="text-sm font-medium text-slate-700 block mb-1">
-                  I am a
-                </span>
-                <div className="flex gap-4">
-                  <button
-                    type="button"
-                    onClick={() => setRole("STUDENT")}
-                    className={`flex-1 h-[48px] rounded-2xl text-sm font-medium transition-all ${role === "STUDENT" ? "clay-btn bg-[#1a73e8] text-white" : "clay-input text-slate-600 hover:bg-[#eef2f6]"}`}
-                  >
-                    Student
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRole("TEACHER")}
-                    className={`flex-1 h-[48px] rounded-2xl text-sm font-medium transition-all ${role === "TEACHER" ? "clay-btn bg-[#1a73e8] text-white" : "clay-input text-slate-600 hover:bg-[#eef2f6]"}`}
-                  >
-                    Teacher
-                  </button>
-                </div>
+              <div className="relative group">
+                <input
+                  id="gradeLevel"
+                  type="text"
+                  maxLength={20}
+                  className="peer w-full h-[54px] px-4 clay-input text-base text-slate-900 placeholder-transparent focus:outline-none"
+                  placeholder="Grade"
+                  value={gradeLevel}
+                  onChange={(e) => setGradeLevel(e.target.value)}
+                />
+                <label
+                  htmlFor="gradeLevel"
+                  className="absolute left-4 top-4 text-slate-500 transition-all pointer-events-none peer-placeholder-shown:text-base peer-placeholder-shown:top-4 peer-focus:-translate-y-6 peer-focus:text-xs peer-focus:text-[#1a73e8]"
+                >
+                  Grade level (optional)
+                </label>
               </div>
+
+              <p className="text-xs text-slate-500">
+                Public sign-up creates student accounts only. Teacher and admin accounts are created by the administrator.
+              </p>
             </div>
 
             <div className="flex flex-col gap-4 pt-4">
@@ -169,48 +202,54 @@ export default function RegisterPage() {
                 </button>
               </div>
 
-              {/* Demo Section */}
-              <div className="relative mt-2">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-slate-200"></div>
-                </div>
-                <div className="relative flex justify-center text-xs">
-                  <span className="bg-white px-2 text-slate-500">Or try a demo</span>
-                </div>
-              </div>
+              {showDemos && (
+                <>
+                  {/* Demo Section (opt-in only via NEXT_PUBLIC_SHOW_DEMO_LOGINS=true) */}
+                  <div className="relative mt-2">
+                    <div className="absolute inset-0 flex items-center">
+                      <div className="w-full border-t border-slate-200"></div>
+                    </div>
+                    <div className="relative flex justify-center text-xs">
+                      <span className="bg-white px-2 text-slate-500">Or try a demo</span>
+                    </div>
+                  </div>
 
-              <div className="grid grid-cols-2 gap-3 mt-2">
-                <button
-                  type="button"
-                  onClick={async () => {
-                    // Quick login function for the demo skipping registration
-                    try {
-                      setLoading(true);
-                      await login("student@test.com", "password123");
-                    } catch (e) {
-                      // Attempt raw route login
-                      window.location.href = '/auth/login';
-                    }
-                  }}
-                  className="flex items-center justify-center h-[44px] px-4 font-medium text-slate-700 bg-[#E2E8F0] clay-btn focus:outline-none focus:ring-2 focus:ring-[#1a73e8]/20"
-                >
-                  Demo Student
-                </button>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    try {
-                      setLoading(true);
-                      await login("teacher@test.com", "password123");
-                    } catch (e) {
-                      window.location.href = '/auth/login';
-                    }
-                  }}
-                  className="flex items-center justify-center h-[44px] px-4 font-medium text-slate-700 bg-[#E2E8F0] clay-btn focus:outline-none focus:ring-2 focus:ring-[#1a73e8]/20"
-                >
-                  Demo Teacher
-                </button>
-              </div>
+                  <div className="grid grid-cols-2 gap-3 mt-2">
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={async () => {
+                        try {
+                          setLoading(true);
+                          await login("student@test.com", "password123");
+                        } catch {
+                          setError("Demo account login failed.");
+                          setLoading(false);
+                        }
+                      }}
+                      className="flex items-center justify-center h-[44px] px-4 font-medium text-slate-700 bg-[#E2E8F0] clay-btn focus:outline-none focus:ring-2 focus:ring-[#1a73e8]/20"
+                    >
+                      Demo Student
+                    </button>
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={async () => {
+                        try {
+                          setLoading(true);
+                          await login("teacher@test.com", "password123");
+                        } catch {
+                          setError("Demo account login failed.");
+                          setLoading(false);
+                        }
+                      }}
+                      className="flex items-center justify-center h-[44px] px-4 font-medium text-slate-700 bg-[#E2E8F0] clay-btn focus:outline-none focus:ring-2 focus:ring-[#1a73e8]/20"
+                    >
+                      Demo Teacher
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           </form>
         </div>

@@ -2,7 +2,8 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/context/AuthContext";
 import Link from "next/link";
-import { Sparkles, ArrowRight } from "lucide-react";
+import { Sparkles } from "lucide-react";
+import { demoLoginsEnabled } from "@/lib/features.mjs";
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -11,6 +12,7 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
+  const showDemos = demoLoginsEnabled(process.env.NEXT_PUBLIC_SHOW_DEMO_LOGINS);
 
   useEffect(() => setIsMounted(true), []);
 
@@ -20,8 +22,30 @@ export default function LoginPage() {
     setIsLoading(true);
     try {
       await login(email, password);
-    } catch (err) {
-      setError("Invalid email or password. Please try again.");
+    } catch (err: any) {
+      const status = err?.response?.status;
+      const serverMsg = err?.response?.data?.message;
+      if (!err?.response) {
+        setError("Cannot reach the server. Please check your connection and try again.");
+      } else if (status === 429) {
+        setError("Too many login attempts. Please wait a minute and try again.");
+      } else if (typeof serverMsg === "string" && serverMsg.toLowerCase().includes("locked")) {
+        setError("Account is temporarily locked due to repeated failed attempts. Please try again later.");
+      } else {
+        setError("Invalid email or password. Please try again.");
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleDemoLogin = async (demoEmail: string) => {
+    setError("");
+    setIsLoading(true);
+    try {
+      await login(demoEmail, "password123");
+    } catch {
+      setError("Demo account login failed. Please sign in with your assigned account.");
     } finally {
       setIsLoading(false);
     }
@@ -182,49 +206,38 @@ export default function LoginPage() {
                 </button>
               </div>
 
-              {/* Demo Section */}
-              <div className="relative mt-2">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-slate-200"></div>
-                </div>
-                <div className="relative flex justify-center text-xs">
-                  <span className="bg-white px-2 text-slate-500">Or try a demo</span>
-                </div>
-              </div>
+              {showDemos && (
+                <>
+                  {/* Demo Section (opt-in only via NEXT_PUBLIC_SHOW_DEMO_LOGINS=true) */}
+                  <div className="relative mt-2">
+                    <div className="absolute inset-0 flex items-center">
+                      <div className="w-full border-t border-slate-200"></div>
+                    </div>
+                    <div className="relative flex justify-center text-xs">
+                      <span className="bg-white px-2 text-slate-500">Or try a demo</span>
+                    </div>
+                  </div>
 
-              <div className="grid grid-cols-2 gap-3 mt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEmail("student@test.com");
-                    setPassword("password123");
-                    // We need a slight delay to let state update before we can submit
-                    setTimeout(() => {
-                      const formEvent = new Event("submit", { cancelable: true, bubbles: true });
-                      const form = document.querySelector("form");
-                      if (form) form.dispatchEvent(formEvent);
-                    }, 10);
-                  }}
-                  className="flex items-center justify-center h-[44px] px-4 font-medium text-slate-700 bg-[#E2E8F0] clay-btn focus:outline-none focus:ring-2 focus:ring-[#1a73e8]/20"
-                >
-                  Demo Student
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEmail("teacher@test.com");
-                    setPassword("password123");
-                    setTimeout(() => {
-                      const formEvent = new Event("submit", { cancelable: true, bubbles: true });
-                      const form = document.querySelector("form");
-                      if (form) form.dispatchEvent(formEvent);
-                    }, 10);
-                  }}
-                  className="flex items-center justify-center h-[44px] px-4 font-medium text-slate-700 bg-[#E2E8F0] clay-btn focus:outline-none focus:ring-2 focus:ring-[#1a73e8]/20"
-                >
-                  Demo Teacher
-                </button>
-              </div>
+                  <div className="grid grid-cols-2 gap-3 mt-2">
+                    <button
+                      type="button"
+                      disabled={isLoading}
+                      onClick={() => handleDemoLogin("student@test.com")}
+                      className="flex items-center justify-center h-[44px] px-4 font-medium text-slate-700 bg-[#E2E8F0] clay-btn focus:outline-none focus:ring-2 focus:ring-[#1a73e8]/20 disabled:opacity-70"
+                    >
+                      Demo Student
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isLoading}
+                      onClick={() => handleDemoLogin("teacher@test.com")}
+                      className="flex items-center justify-center h-[44px] px-4 font-medium text-slate-700 bg-[#E2E8F0] clay-btn focus:outline-none focus:ring-2 focus:ring-[#1a73e8]/20 disabled:opacity-70"
+                    >
+                      Demo Teacher
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           </form>
         </div>

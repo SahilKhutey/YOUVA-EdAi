@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ScopeAuthorizationService } from '../../auth/services/scope-authorization.service';
 
@@ -22,6 +22,22 @@ export class TeacherDifficultyOverrideService {
       throw new BadRequestException('A reason is required.');
     }
     await this.scopeAuth.assertTeacherStudentScope(teacherId, studentId);
+
+    const student = await this.prisma.user.findUnique({
+      where: { id: studentId },
+      select: { id: true, role: true },
+    });
+    if (!student || student.role !== 'STUDENT') {
+      throw new NotFoundException('Student not found.');
+    }
+
+    const topic = await this.prisma.topic.findUnique({
+      where: { id: topicId },
+      select: { id: true },
+    });
+    if (!topic) {
+      throw new NotFoundException('Topic not found.');
+    }
 
     const existing = await this.prisma.userTopicMastery.findUnique({
       where: { userId_topicId: { userId: studentId, topicId } },

@@ -65,4 +65,24 @@ describe('teacher analytics are limited to the teacher\'s own students', () => {
     await new TeacherAnalyticsService(prisma).getAllStudents([]);
     expect(calls[0]).toEqual({ role: 'STUDENT', id: { in: [] } });
   });
+
+  it('maps difficultyState to targetDifficulty in getStudentDetail', async () => {
+    const prisma: any = {
+      user: {
+        findUnique: jest.fn(async () => ({
+          id: 's1',
+          name: 'Student One',
+          topicMastery: [
+            { id: 'm1', difficultyState: 0.75, masteryProbability: 0.4, topic: { id: 't1', title: 'Equations', subject: { name: 'Math' } } },
+          ],
+          practiceSessions: [],
+          mistakeLogs: [],
+          badges: [],
+        })),
+      },
+    };
+    const detail = await new TeacherAnalyticsService(prisma).getStudentDetail('s1');
+    expect(detail?.topicMastery[0].targetDifficulty).toBe(0.75);
+    expect(detail?.topicMastery[0].difficultyState).toBe(0.75);
+  });
 });

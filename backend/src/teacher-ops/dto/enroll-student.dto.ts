@@ -1,8 +1,13 @@
-import { IsNotEmpty, IsString, IsArray } from 'class-validator';
+import { IsArray, IsEmail, IsOptional, IsString } from 'class-validator';
 
 export class EnrollStudentDto {
-  @IsNotEmpty()
+  @IsOptional()
   @IsArray()
   @IsString({ each: true })
-  studentIds: string[];
+  studentIds?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @IsEmail({}, { each: true })
+  emails?: string[];
 }

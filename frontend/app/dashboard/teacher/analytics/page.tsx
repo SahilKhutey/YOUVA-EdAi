@@ -244,13 +244,22 @@ export default function TeacherAnalyticsPage() {
                         </p>
                     </div>
                 </div>
-                <button
-                    onClick={handleExportCsv}
-                    className="flex items-center gap-2 px-4 py-2.5 bg-card border border-border rounded-xl text-sm font-semibold text-foreground hover:bg-muted transition-colors shrink-0"
-                >
-                    <Download className="h-4 w-4 text-primary" />
-                    Export CSV
-                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                    <Link
+                        href="/dashboard/teacher/classes"
+                        className="flex items-center gap-2 px-4 py-2.5 bg-card border border-border rounded-xl text-sm font-semibold text-foreground hover:bg-muted transition-colors"
+                    >
+                        <Users className="h-4 w-4 text-primary" />
+                        Manage Classes
+                    </Link>
+                    <button
+                        onClick={handleExportCsv}
+                        className="flex items-center gap-2 px-4 py-2.5 bg-card border border-border rounded-xl text-sm font-semibold text-foreground hover:bg-muted transition-colors"
+                    >
+                        <Download className="h-4 w-4 text-primary" />
+                        Export CSV
+                    </button>
+                </div>
             </div>
 
             {/* KPI Strip */}
@@ -399,7 +408,11 @@ export default function TeacherAnalyticsPage() {
                                         colSpan={6}
                                         className="px-5 py-10 text-center text-muted-foreground"
                                     >
-                                        No students registered yet.
+                                        No students enrolled in your classes yet.{" "}
+                                        <Link href="/dashboard/teacher/classes" className="text-primary font-medium hover:underline">
+                                            Create a class and enroll students
+                                        </Link>
+                                        .
                                     </td>
                                 </tr>
                             )}

@@ -79,3 +79,14 @@ Measured in a sandbox with Prisma types generated but no query engine. Re-run sc
 - HTTP security headers in Next.js (`frontend/next.config.ts` via `frontend/lib/security-headers.mjs`): `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Permissions-Policy`.
 - Frontend safety unit tests in `frontend/lib/safety.test.mjs` (4 tests). Total frontend tests: 8 passed.
 - Route audit script and inventory updated with "Knows caller" verification column. Route review log documented in `docs/ROUTE_REVIEW.md`.
+
+## Launch MVP hardening (`feat/mvp-launch-readiness`, measured)
+- Fixed `GET /users/me` password hash leak (`SAFE_USER_SELECT` in `UsersService`) and added `UpdateProfileDto`, `GenerateQuizDto`, `SubmitQuizDto`, and `CompleteOnboardingDto`.
+- Guarded `GET /analytics/ai-report` and `POST /assessment/start` with `AiFeaturesGuard` (verified by `route-coverage.spec.ts` and e2e); removed hardcoded fake upcoming tests and fallback recommendations from `AnalyticsService`.
+- Fixed `PracticeService.getTests` to count reviewed `BANK` questions by default and mark empty topics `'No Questions'`.
+- Restricted `POST /teacher/classes/:id/enroll` to existing `STUDENT` accounts (supporting `emails` and/or `studentIds`) and added student/topic existence checks in `TeacherDifficultyOverrideService`.
+- Fixed `TeacherAnalyticsService.getStudentDetail` to map `difficultyState` to `targetDifficulty`.
+- Fixed frontend `/auth/register` double-POST bug and misleading teacher toggle; gated demo logins behind `NEXT_PUBLIC_SHOW_DEMO_LOGINS` (default off); improved login lockout/429 messaging; fixed `MobileDrawer` visibility; hid AI links (`AI Progress Report`, `AI Content Studio`, `Lesson Tutor`) when `NEXT_PUBLIC_ENABLE_AI_MENTOR` is off; replaced practice `alert()` with inline validation; added teacher `/dashboard/teacher/classes` UI and revoke / admin-erase / any-topic override controls on `/dashboard/teacher/analytics/student/[id]`.
+- Added `backend/test/mvp-flow.e2e-spec.ts` (passes against in-memory DB stand-in; supports `RUN_REAL_DB_E2E=true` against PostgreSQL in `.github/workflows/verify.yml`).
+- Measured locally (no PostgreSQL instance available here): backend `prisma validate` passed (with dummy `DATABASE_URL`), `tsc --noEmit` 0 errors, `nest build` passed, unit tests 75/75 suites (236/236 tests), e2e tests 2/2 suites (2/2 tests, mock DB); frontend `tsc --noEmit` 0 errors, `npm test` 8/8 passed. `next build` compiled all routes and generated 33/33 static pages (including `/dashboard/teacher/classes`), then exited with `SecurityFatalError` flagging a known vulnerability in Next.js 16.4.2 (upgrade pending user approval).
+- NOT verified here: real PostgreSQL `prisma migrate deploy` or `RUN_REAL_DB_E2E=true`, live browser walk-through, real deployment, or any real pilot data.

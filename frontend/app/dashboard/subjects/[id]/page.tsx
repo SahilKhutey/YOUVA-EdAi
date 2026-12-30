@@ -5,6 +5,7 @@ import { useAuth } from "@/context/AuthContext";
 import api from "@/lib/axios";
 import { useRouter, useParams } from "next/navigation";
 import MainLayout from "@/app/components/MainLayout";
+import { aiMentorEnabled } from "@/lib/practice-errors.mjs";
 import {
   ArrowLeft,
   BookOpen,
@@ -38,6 +39,7 @@ export default function SubjectDetailPage() {
   const [subject, setSubject] = useState<SubjectDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const aiOn = aiMentorEnabled(process.env.NEXT_PUBLIC_ENABLE_AI_MENTOR);
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -146,19 +148,21 @@ export default function SubjectDetailPage() {
                               {topic.title}
                             </h3>
                             <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
-                              {topic.description || "Interactive AI-guided study session and knowledge checks."}
+                              {topic.description || "Adaptive practice quiz drawn from teacher-reviewed questions."}
                             </p>
                           </div>
                         </div>
 
                         <div className="flex items-center gap-2.5 shrink-0 self-end md:self-auto">
-                          <button
-                            onClick={() => router.push(`/dashboard/learn/${topic.id}`)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium bg-muted hover:bg-muted/80 text-foreground transition-colors"
-                          >
-                            <GraduationCap className="h-4 w-4 text-primary" />
-                            Lesson Tutor
-                          </button>
+                          {aiOn && (
+                            <button
+                              onClick={() => router.push(`/dashboard/learn/${topic.id}`)}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium bg-muted hover:bg-muted/80 text-foreground transition-colors"
+                            >
+                              <GraduationCap className="h-4 w-4 text-primary" />
+                              Lesson Tutor
+                            </button>
+                          )}
                           <button
                             onClick={() => router.push(`/dashboard/practice/${topic.id}`)}
                             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 transition-colors shadow-sm"

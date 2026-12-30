@@ -6,7 +6,7 @@ text-based adaptive practice, teacher visibility with one override. See docs/TRU
 learning-engine (mastery + difficulty), practice, assessment, learning-loop, teacher-ops, auth, users, subjects, prisma.
 ## Present in the code, not needed by the pilot path
 The existing UI also calls forum, scheduling, goals, announcements, credentials and an AI mentor. These are not needed for the pilot (login, topic, quiz, results, teacher view) and have not been reviewed for it. Do not extend them; supervising adults should point students to the practice page only.
-No frontend code calls the teacher override, consent, or learning-loop endpoints: they have no UI yet.
+Teacher class creation/enrollment (`/dashboard/teacher/classes`), difficulty overrides, and consent record/export/revoke/admin-erasure (`/dashboard/teacher/analytics/student/[id]`) have UI screens; no frontend code calls the `/learning-loop/*` endpoints yet.
 The live classroom (whiteboard, video call) now only admits its two participants and needs a login token. The shared whiteboard on the workspace page is off by default (`ENABLE_SHARED_BOARD`). Neither is part of the pilot path.
 The Learn page is built around AI chat, so it does not work while `ENABLE_AI_FEATURES` is off (the default). Keep pilot students on the Practice page.
 

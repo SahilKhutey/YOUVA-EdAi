@@ -4,6 +4,7 @@ import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { Throttle } from '@nestjs/throttler';
 import { RegisterDto } from './dto/register.dto';
+import { CompleteOnboardingDto } from './dto/complete-onboarding.dto';
 import { LOGIN_THROTTLE, REGISTER_THROTTLE } from '../security/throttle-config';
 
 @Controller('auth')
@@ -27,7 +28,7 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   async completeOnboarding(
     @Request() req: any,
-    @Body() body: { weeklyXpTarget?: number; weeklyStudyMinutes?: number },
+    @Body() body: CompleteOnboardingDto,
   ) {
     return this.authService.completeOnboarding(
       req.user.userId,

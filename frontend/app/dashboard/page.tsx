@@ -65,7 +65,7 @@ export default function DashboardPage() {
         {/* Header */}
         <div className="flex flex-col gap-1">
           <h1 className="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary to-primary-hover w-fit">
-            Welcome back, {user?.name || "Alex"}!
+            Welcome back, {user?.name || (user?.role === "TEACHER" || user?.role === "ADMIN" ? "Teacher" : "Student")}!
           </h1>
           <p className="text-muted-foreground">
             Here is your daily learning overview.

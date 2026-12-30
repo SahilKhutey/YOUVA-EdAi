@@ -1,6 +1,7 @@
 import { Controller, Get, UseGuards, Request } from '@nestjs/common';
 import { AnalyticsService } from './analytics.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { AiFeaturesGuard } from '../common/guards/ai-features.guard';
 
 @Controller('analytics')
 @UseGuards(JwtAuthGuard)
@@ -33,6 +34,7 @@ export class AnalyticsController {
   }
 
   @Get('ai-report')
+  @UseGuards(AiFeaturesGuard)
   async getAiReport(@Request() req: any) {
     return this.analyticsService.generateAIPerformanceReport(req.user.userId);
   }

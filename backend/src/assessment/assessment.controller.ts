@@ -2,6 +2,7 @@ import { Controller, Post, Body, Req, UseGuards, Param } from '@nestjs/common';
 import { AssessmentService } from './services/assessment/assessment.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AntiCheatingService } from './services/anti-cheating/anti-cheating.service';
+import { AiFeaturesGuard } from '../common/guards/ai-features.guard';
 
 @Controller('assessment')
 @UseGuards(JwtAuthGuard)
@@ -12,6 +13,7 @@ export class AssessmentController {
     ) { }
 
     @Post('start')
+    @UseGuards(AiFeaturesGuard)
     async startAssessment(@Req() req: any, @Body('topicId') topicId: string) {
         return this.assessmentService.generateAssessment(req.user.id, topicId);
     }

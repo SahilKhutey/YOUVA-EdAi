@@ -17,7 +17,7 @@ interface User {
 interface AuthContextType {
     user: User | null;
     login: (email: string, pass: string) => Promise<void>;
-    register: (email: string, pass: string) => Promise<void>;
+    register: (email: string, pass: string, name?: string, gradeLevel?: string) => Promise<void>;
     logout: () => void;
     isLoading: boolean;
 }
@@ -59,8 +59,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         router.push('/dashboard');
     };
 
-    const register = async (email: string, pass: string) => {
-        const res = await api.post('/auth/register', { email, password: pass });
+    const register = async (email: string, pass: string, name?: string, gradeLevel?: string) => {
+        const res = await api.post('/auth/register', {
+            email,
+            password: pass,
+            ...(name?.trim() ? { name: name.trim() } : {}),
+            ...(gradeLevel?.trim() ? { gradeLevel: gradeLevel.trim() } : {}),
+        });
         localStorage.setItem('token', res.data.access_token);
         setUser(res.data.user);
         router.push('/dashboard');

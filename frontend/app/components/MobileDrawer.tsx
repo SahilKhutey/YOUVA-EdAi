@@ -58,9 +58,9 @@ export default function MobileDrawer({ open, onClose }: MobileDrawerProps) {
                     <X className="h-5 w-5" />
                 </button>
 
-                {/* Sidebar content (reuse the desktop Sidebar) */}
+                {/* Sidebar content (reuse the Sidebar in mobile mode so it is visible inside the drawer) */}
                 <div className="h-full pt-[72px] overflow-y-auto">
-                    <Sidebar />
+                    <Sidebar mobile />
                 </div>
             </div>
         </>

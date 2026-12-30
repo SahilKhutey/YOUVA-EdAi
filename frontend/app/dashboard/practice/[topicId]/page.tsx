@@ -53,6 +53,7 @@ export default function PracticePage() {
   const [submitting, setSubmitting] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitStatus, setSubmitStatus] = useState<number | null>(null);
   // The AI mentor (typed and spoken chat with an AI) is off unless NEXT_PUBLIC_ENABLE_AI_MENTOR=true.
   const aiOn = aiMentorEnabled(process.env.NEXT_PUBLIC_ENABLE_AI_MENTOR);
   const gridCols = aiOn ? "lg:grid-cols-2" : "lg:grid-cols-1";
@@ -73,6 +74,8 @@ export default function PracticePage() {
     try {
       setLoading(true);
       setLoadError(null);
+      setSubmitError(null);
+      setSubmitStatus(null);
       setResults(null);
       setAnswers({});
       const response = await api.post("/practice/generate", { topicId });
@@ -87,20 +90,28 @@ export default function PracticePage() {
   };
 
   const handleOptionSelect = (questionId: string, option: string) => {
+    setSubmitError(null);
+    setSubmitStatus(null);
     setAnswers((prev) => ({ ...prev, [questionId]: option }));
   };
 
   const submitQuiz = async () => {
-    if (!sessionId || submitting) return;
+    if (!sessionId || submitting || questions.length === 0) return;
 
     // Ensure all questions answered
-    if (Object.keys(answers).length !== questions.length) {
-      alert("Please answer all questions before submitting.");
+    const answeredCount = Object.keys(answers).length;
+    if (answeredCount !== questions.length) {
+      const remaining = questions.length - answeredCount;
+      setSubmitStatus(null);
+      setSubmitError(
+        `Please answer all questions before submitting (${remaining} remaining).`,
+      );
       return;
     }
 
     setSubmitting(true);
     setSubmitError(null);
+    setSubmitStatus(null);
     const formattedAnswers = Object.entries(answers).map(([qId, ans]) => ({
       questionId: qId,
       answer: ans,
@@ -114,7 +125,9 @@ export default function PracticePage() {
       setResults(response.data);
     } catch (err) {
       console.error("Failed to submit quiz:", err);
-      setSubmitError(practiceSubmitMessage((err as any)?.response?.status));
+      const status = (err as any)?.response?.status;
+      setSubmitStatus(status ?? null);
+      setSubmitError(practiceSubmitMessage(status));
     } finally {
       setSubmitting(false);
     }
@@ -289,7 +302,9 @@ export default function PracticePage() {
           <h1 className="text-2xl font-bold text-foreground">
             Practice Session
           </h1>
-          <div className="w-10"></div>
+          <span className="text-xs font-medium text-muted-foreground bg-card border border-border px-2.5 py-1 rounded-full">
+            {Object.keys(answers).length} / {questions.length}
+          </span>
         </div>
 
         <div className="space-y-6">
@@ -324,7 +339,17 @@ export default function PracticePage() {
         </div>
 
         {submitError && (
-          <p className="mt-6 text-sm text-destructive" role="alert">{submitError}</p>
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 p-3.5" role="alert">
+            <p className="text-sm text-destructive">{submitError}</p>
+            {(submitStatus === 400 || submitStatus === 409) && (
+              <button
+                onClick={generateQuiz}
+                className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-card border border-border text-foreground hover:bg-muted transition-colors"
+              >
+                Start New Quiz
+              </button>
+            )}
+          </div>
         )}
         <div className="mt-8 flex justify-end">
           <button

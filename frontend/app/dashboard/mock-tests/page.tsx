@@ -14,7 +14,7 @@ interface MockTest {
   duration: string;
   questions: number;
   difficulty: string;
-  status: "Completed" | "Available";
+  status: "Completed" | "Available" | "No Questions";
   score?: number | null;
 }
 
@@ -101,7 +101,9 @@ export default function MockTestsPage() {
                           ? "bg-destructive/10 text-destructive border border-destructive/20"
                           : test.difficulty === "Medium"
                             ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20"
-                            : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
+                            : test.difficulty === "Pending"
+                              ? "bg-muted text-muted-foreground border border-border"
+                              : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
                       }`}
                     >
                       {test.difficulty}
@@ -141,20 +143,25 @@ export default function MockTestsPage() {
                 </div>
 
                 <button
+                  disabled={test.status === "No Questions"}
                   onClick={() => router.push(`/dashboard/practice/${test.topicId}`)}
                   className={`w-full py-2.5 rounded-xl font-medium text-xs sm:text-sm transition-all shadow-sm flex items-center justify-center gap-2 ${
-                    test.status === "Completed"
-                      ? "bg-muted hover:bg-muted/80 text-foreground border border-border"
-                      : "bg-primary text-primary-foreground hover:bg-primary/90"
+                    test.status === "No Questions"
+                      ? "bg-muted text-muted-foreground border border-border cursor-not-allowed opacity-70"
+                      : test.status === "Completed"
+                        ? "bg-muted hover:bg-muted/80 text-foreground border border-border"
+                        : "bg-primary text-primary-foreground hover:bg-primary/90"
                   }`}
                 >
-                  {test.status === "Completed" ? (
+                  {test.status === "No Questions" ? (
+                    "Awaiting Reviewed Questions"
+                  ) : test.status === "Completed" ? (
                     <>
                       <RotateCcw className="h-3.5 w-3.5" />
-                      Retake Practice Exam
+                      Retake Practice Quiz
                     </>
                   ) : (
-                    "Start Adaptive Exam"
+                    "Start Adaptive Practice"
                   )}
                 </button>
               </div>

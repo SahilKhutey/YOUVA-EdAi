@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { forumEnabled } from "@/lib/features.mjs";
+import { aiMentorEnabled } from "@/lib/practice-errors.mjs";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
@@ -20,21 +21,20 @@ import {
   Megaphone,
   Zap,
   ShieldCheck,
-  Briefcase
+  Briefcase,
+  Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
 import ThemeToggle from "./ThemeToggle";
 
-// Fallback for cn if lib/utils doesn't exist yet, I'll assume standard shadcn structure or create it.
-// Actually, I should probably check if lib/utils exists. `list_dir` showed `lib` folder.
-// I'll assume it's there or I will define a local helper.
+const aiOn = aiMentorEnabled(process.env.NEXT_PUBLIC_ENABLE_AI_MENTOR);
 
 const studentNavItems = [
   { name: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
   { name: "Focus Workspace", icon: Zap, href: "/dashboard/focus" },
   { name: "My Subjects", icon: BookOpen, href: "/dashboard/subjects" },
-  { name: "AI Progress Report", icon: Sparkles, href: "/dashboard/report" },
+  ...(aiOn ? [{ name: "AI Progress Report", icon: Sparkles, href: "/dashboard/report" }] : []),
   { name: "Recent Sessions", icon: Clock, href: "/dashboard/sessions" },
   { name: "Weak Topics", icon: AlertCircle, href: "/dashboard/weak-topics" },
   { name: "Mock Tests", icon: FileText, href: "/dashboard/mock-tests" },
@@ -51,7 +51,8 @@ const studentNavItems = [
 
 const teacherNavItems = [
   { name: "Analytics Hub", icon: BarChart2, href: "/dashboard/teacher/analytics" },
-  { name: "AI Content Studio", icon: Wand2, href: "/dashboard/teacher/content-gen" },
+  { name: "Classes & Roster", icon: Users, href: "/dashboard/teacher/classes" },
+  ...(aiOn ? [{ name: "AI Content Studio", icon: Wand2, href: "/dashboard/teacher/content-gen" }] : []),
   { name: "Announcements", icon: Megaphone, href: "/dashboard/teacher/announcements" },
 ];
 
@@ -84,13 +85,18 @@ function NavLink({ href, icon: Icon, name, isActive }: {
   );
 }
 
-export default function Sidebar() {
+export default function Sidebar({ mobile = false }: { mobile?: boolean }) {
   const pathname = usePathname();
   const { user } = useAuth();
   const isTeacher = user?.role === "TEACHER" || user?.role === "ADMIN";
 
   return (
-    <aside className="hidden md:flex w-[240px] h-full bg-[#F8F9FA] dark:bg-background flex-col fixed top-[64px] bottom-0 left-0 overflow-y-auto z-40 border-r border-border/50">
+    <aside
+      className={cn(
+        "w-[240px] h-full bg-[#F8F9FA] dark:bg-background flex-col overflow-y-auto z-40 border-r border-border/50",
+        mobile ? "flex" : "hidden md:flex fixed top-[64px] bottom-0 left-0",
+      )}
+    >
       <div className="pt-4 pb-2 space-y-0.5">
         {studentNavItems.map((item) => (
           <NavLink

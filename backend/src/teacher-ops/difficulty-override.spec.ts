@@ -1,10 +1,17 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { TeacherDifficultyOverrideService } from './services/teacher-difficulty-override.service';
 import { RlDifficultyService } from '../learning-engine/services/rl-difficulty.service';
 
-function setup(allowed = true, existing: any = null) {
+function setup(allowed = true, existing: any = null, opts: { studentRole?: string | null; topicExists?: boolean } = {}) {
+  const { studentRole = 'STUDENT', topicExists = true } = opts;
   const state: any = { mastery: existing, interventions: [] as any[] };
   const prisma: any = {
+    user: {
+      findUnique: jest.fn(async () => (studentRole ? { id: 's1', role: studentRole } : null)),
+    },
+    topic: {
+      findUnique: jest.fn(async () => (topicExists ? { id: 't1' } : null)),
+    },
     userTopicMastery: {
       findUnique: jest.fn(async () => state.mastery),
       update: jest.fn(async ({ data }: any) => Object.assign(state.mastery, data)),
@@ -45,5 +52,15 @@ describe('Teacher difficulty override', () => {
     await expect(svc.override('t', 's', 'x', 1.5, 'r')).rejects.toBeInstanceOf(BadRequestException);
     await expect(svc.override('t', 's', 'x', 0.05, 'r')).rejects.toBeInstanceOf(BadRequestException);
     await expect(svc.override('t', 's', 'x', 0.5, '  ')).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('returns NotFound for missing topic or non-student account without writing an override', async () => {
+    const missingTopic = setup(true, null, { topicExists: false });
+    await expect(missingTopic.svc.override('teacher1', 's1', 'missing-topic', 0.4, 'reason')).rejects.toBeInstanceOf(NotFoundException);
+    expect(missingTopic.prisma.teacherIntervention.create).not.toHaveBeenCalled();
+
+    const notStudent = setup(true, null, { studentRole: 'TEACHER' });
+    await expect(notStudent.svc.override('teacher1', 't2', 't1', 0.4, 'reason')).rejects.toBeInstanceOf(NotFoundException);
+    expect(notStudent.prisma.teacherIntervention.create).not.toHaveBeenCalled();
   });
 });

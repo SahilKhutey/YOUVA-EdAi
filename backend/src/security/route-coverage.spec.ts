@@ -57,8 +57,10 @@ describe('route coverage', () => {
     // seeding the badge catalogue is an admin action; the forum is behind its own switch
     expect(find('POST', '/gamification/seed-badges')?.roles).toEqual(['ADMIN']);
     for (const r of routes.filter((x) => x.path.startsWith('/forum'))) expect(r.guards).toContain('ForumFeatureGuard');
-    // the AI-sending evaluation route also needs the AI switch
+    // the AI-sending evaluation, report, and assessment start routes also need the AI switch
     expect(find('POST', '/assessment-intelligence/evaluate/:id')?.guards).toContain('AiFeaturesGuard');
+    expect(find('GET', '/analytics/ai-report')?.guards).toContain('AiFeaturesGuard');
+    expect(find('POST', '/assessment/start')?.guards).toContain('AiFeaturesGuard');
   });
 
   it('has no controller class that exists in the code but is silently not registered', () => {

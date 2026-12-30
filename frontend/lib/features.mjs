@@ -7,3 +7,8 @@ export function isOn(flag) {
 export function forumEnabled(flag) {
   return isOn(flag);
 }
+
+/** Demo login buttons with preset accounts are hidden unless NEXT_PUBLIC_SHOW_DEMO_LOGINS is true. */
+export function demoLoginsEnabled(flag) {
+  return isOn(flag);
+}

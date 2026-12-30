@@ -150,7 +150,13 @@ export class TeacherAnalyticsService {
 
         if (!student) return null;
 
-        return student;
+        return {
+            ...student,
+            topicMastery: student.topicMastery.map((m) => ({
+                ...m,
+                targetDifficulty: m.difficultyState,
+            })),
+        };
     }
 
     /**

@@ -132,16 +132,14 @@ export class AnalyticsService {
     }));
   }
 
-  async getUpcomingTests(userId: string) {
-    return [
-      { id: 1, subject: 'Physics', topic: 'Thermodynamics', date: '2026-02-14T14:00:00Z', type: 'Mid-Term' },
-      { id: 2, subject: 'Math', topic: 'Integration', date: '2026-02-18T10:00:00Z', type: 'Quiz' },
-    ];
+  async getUpcomingTests(_userId: string) {
+    return [];
   }
 
   async getRecommendations(userId: string) {
     const weakTopics = await this.getWeakTopics(userId);
-    let queryTopic = weakTopics.length > 0 ? `${weakTopics[0].topic} ${weakTopics[0].subject} tutorial` : 'General Study Tips';
+    if (weakTopics.length === 0) return [];
+    const queryTopic = `${weakTopics[0].topic} ${weakTopics[0].subject} tutorial`;
 
     try {
       const resources = await this.orchestratorService.searchContent(queryTopic, userId, 'general');
@@ -152,11 +150,8 @@ export class AnalyticsService {
         reason: r.source === 'youtube' ? 'Video Lesson' : 'Web Article',
         url: r.url,
       }));
-    } catch (e) {
-      return [
-        { id: 'gen1', type: 'Practice', topic: 'Calculus', reason: 'Keep up momentum' },
-        { id: 'gen2', type: 'Challenge', topic: 'Vectors', reason: 'Try hard problems' },
-      ];
+    } catch {
+      return [];
     }
   }
 

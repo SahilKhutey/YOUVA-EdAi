@@ -145,3 +145,23 @@ Each entry: what was decided, why, and what evidence supports it. Add new entrie
 
 ## D-031: Route review completed for login-only routes with id-like inputs
 - Result: see `docs/ROUTE_REVIEW.md`. Open: routes that use only the caller's own identity and take no id-like input were not read line by line.
+
+## D-032: Omit password hash on `GET /users/me` and validate profile/practice/onboarding DTOs
+- Context: `UsersService.findById` returned the full Prisma `User` record (including the bcrypt `password` hash) on every `/users/me` call. `PATCH /users/profile`, `POST /practice/generate`, `POST /practice/submit`, and `PATCH /auth/complete-onboarding` used inline TypeScript object types without `class-validator` metadata.
+- Decision: use `SAFE_USER_SELECT` for `findById` and `updateProfile`; add `UpdateProfileDto`, `GenerateQuizDto`, `SubmitQuizDto`, and `CompleteOnboardingDto`.
+- Evidence: `backend/src/users/users.service.spec.ts`, `backend/test/mvp-flow.e2e-spec.ts`.
+
+## D-033: Guard remaining AI-sending routes and stop hardcoded fallback data
+- Context: `GET /analytics/ai-report` and `POST /assessment/start` invoked Gemini without `AiFeaturesGuard`. `AnalyticsService.getUpcomingTests` and `getRecommendations` returned hardcoded placeholder Physics/Math/Calculus items.
+- Decision: apply `AiFeaturesGuard` to both routes; return empty arrays instead of fake tests or fallback recommendations.
+- Evidence: `backend/src/security/route-coverage.spec.ts`, `backend/src/analytics/analytics.service.spec.ts`, `backend/test/mvp-flow.e2e-spec.ts`.
+
+## D-034: Restrict class enrollment to `STUDENT` accounts and verify override targets
+- Context: `POST /teacher/classes/:id/enroll` did not verify the role of enrolled IDs (allowing non-student IDs into a teacher's class scope) and only accepted UUIDs; `TeacherDifficultyOverrideService.override` did not verify that the topic and student existed.
+- Decision: accept optional `emails` and/or `studentIds`, verify every entry matches an existing `STUDENT`, and check student/topic existence on overrides.
+- Evidence: `backend/src/teacher-ops/enroll.spec.ts`, `backend/src/teacher-ops/difficulty-override.spec.ts`.
+
+## D-035: Align frontend MVP auth, practice, and teacher workflows with backend contracts
+- Context: `/auth/register` posted twice (causing 409 errors) and displayed a non-functional Teacher toggle; login hid lockout/429 messages and exposed hardcoded demo buttons; `MobileDrawer` hid `<Sidebar />` (`hidden md:flex`); student-detail read `targetDifficulty` while the backend returned `difficultyState` and lacked revoke/erase/unpracticed-topic controls; no teacher class/enrollment UI existed.
+- Decision: fix double-POST registration, gate demo logins behind `NEXT_PUBLIC_SHOW_DEMO_LOGINS` (default off), hide AI-only navigation links when `NEXT_PUBLIC_ENABLE_AI_MENTOR` is off, map `targetDifficulty` in `TeacherAnalyticsService`, add revoke/admin-erase/any-topic override controls and `/dashboard/teacher/classes`.
+- Evidence: `backend/src/teacher-analytics/scope.spec.ts`, `frontend/lib/safety.test.mjs`, `frontend` typecheck/tests/build.
