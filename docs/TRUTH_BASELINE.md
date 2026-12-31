@@ -99,3 +99,12 @@ Measured in a sandbox with Prisma types generated but no query engine. Re-run sc
   - Backend: `prisma validate` valid (dummy `DATABASE_URL`), `tsc --noEmit` 0 errors, `nest build` passed, unit tests **76/76 suites (245/245 tests)**, e2e tests **2/2 suites (2/2 tests, mock DB)** with zero `GEMINI_API_KEY` warnings.
   - Frontend: `tsc --noEmit` 0 errors, `npm test` **8/8 passed**, `eslint` across all 24 MVP files **0 errors, 0 warnings**, `next build` (Next.js `16.5.3` Turbopack) **exit 0, 35/35 static pages generated**.
 - NOT verified here: real PostgreSQL `prisma migrate deploy` or `RUN_REAL_DB_E2E=true`, live browser click-through, deployment environment, or real pilot data.
+
+## Complete application framework (`feat/mvp-launch-readiness`, measured)
+- Backend runtime: wired hardened `validateEnvironment` into `ConfigModule.forRoot`, registered sanitized `AllExceptionsFilter` and `requestContextMiddleware` (`x-request-id` + non-PII access log) in `configureApp`, added `PrismaService.onModuleDestroy`/`ping`, added `GET /health/ready`, enabled shutdown hooks in `main.ts`, removed unused `EdgeSyncModule` import, guarded `seed.ts` demo users out of production.
+- Frontend runtime: added `frontend/lib/api-error.mjs`, SSR-safe `axios.ts` (15s timeout + 401 expiry callback), cross-tab storage logout sync in `AuthContext`, `RequireAuth` in `app/dashboard/layout.tsx` and `app/dashboard/teacher/layout.tsx`, `?expired=1` login banner (`<Suspense>`), `not-found.tsx`, dark-mode-safe `error.tsx` & `dashboard/error.tsx`, accurate metadata and prod-only SW registration in `app/layout.tsx`.
+- Packaging/config: added `backend/Dockerfile`, `frontend/Dockerfile`, `.dockerignore` files, `docker-compose.yml`, and `frontend/.env.example`.
+- Measured locally (no PostgreSQL or Docker installed here):
+  - Backend: `prisma validate` valid (dummy `DATABASE_URL`), `tsc --noEmit` 0 errors, `nest build` passed, unit tests **79/79 suites (256/256 tests)**, e2e tests **2/2 suites (2/2 tests, mock DB)**.
+  - Frontend: `tsc --noEmit` 0 errors, `npm test` **10/10 passed**, `eslint` on framework files **0 errors, 0 warnings**, `next build` (`16.5.3` Turbopack) **exit 0, 35/35 static pages generated**.
+- NOT verified here: Docker image builds / `docker compose up`, live PostgreSQL `prisma migrate deploy` or `RUN_REAL_DB_E2E=true`, live browser click-through, deployed env, or real pilot data.

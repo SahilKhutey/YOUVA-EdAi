@@ -1,12 +1,15 @@
+import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { swaggerEnabled } from './security/http-config';
+import { apiPrefix, swaggerEnabled } from './security/http-config';
 import { configureApp } from './security/configure-app';
 
 async function bootstrap() {
+  const logger = new Logger('Bootstrap');
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  app.enableShutdownHooks();
   configureApp(app);
 
   if (swaggerEnabled(process.env.NODE_ENV, process.env.ENABLE_SWAGGER)) {
@@ -21,6 +24,11 @@ async function bootstrap() {
     SwaggerModule.setup('docs', app, document);
   }
 
-  await app.listen(process.env.PORT ?? 3000);
+  const port = Number(process.env.PORT ?? 3000);
+  await app.listen(port);
+  const prefix = apiPrefix(process.env.API_PREFIX);
+  logger.log(
+    `Listening on port ${port} (prefix: ${prefix ? `/${prefix}` : '/'}, questionSource: ${(process.env.QUESTION_SOURCE || 'BANK').toUpperCase()}, aiEnabled: ${(process.env.ENABLE_AI_FEATURES ?? 'false').toLowerCase() === 'true'})`,
+  );
 }
-bootstrap();
+void bootstrap();

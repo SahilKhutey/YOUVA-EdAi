@@ -1,13 +1,14 @@
 # Route review log
 A person-readable record of what was checked, by whom, and how. Regenerate the machine list with `cd backend && npx ts-node --transpile-only scripts/route-audit.ts > ../docs/ROUTE_AUDIT.generated.md`. Update this log whenever a route changes.
 
-Method: (1) the inventory reads decorator metadata for all 143 routes; (2) every route with no login, and every login-only route that cannot tell who is calling, was read; (3) every login-only route that knows the caller but takes an id-like value in the URL, query or body was read, including the service method that uses it; (4) request body types (DTOs) were searched for user, student or teacher id properties. A route that only uses the logged-in user's own identity and takes no such input was not read line by line.
+Method: (1) the inventory reads decorator metadata for all 144 routes; (2) every route with no login, and every login-only route that cannot tell who is calling, was read; (3) every login-only route that knows the caller but takes an id-like value in the URL, query or body was read, including the service method that uses it; (4) request body types (DTOs) were searched for user, student or teacher id properties. A route that only uses the logged-in user's own identity and takes no such input was not read line by line.
 
-## Public (no login): 6 routes
+## Public (no login): 7 routes
 | Route | Verdict |
 |---|---|
 | `GET /` | hello message; fine |
-| `GET /health` | readiness status and boolean pilot flags; no secrets or user data |
+| `GET /health` | liveness status and boolean pilot flags; no secrets or user data |
+| `GET /health/ready` | database connectivity check (200/503); no credentials or query details |
 | `POST /auth/login` | credentials are the check; rate limited |
 | `POST /auth/register` | creates students only; rate limited; can be closed |
 | `GET /global-verification/:hash` | public credential lookup by hash; returns the skill and an anonymous hash; accepted for now |

@@ -32,19 +32,19 @@ import { CognitiveTwinModule } from './cognitive-twin/cognitive-twin.module';
 import { KnowledgeGraphModule } from './knowledge-graph/knowledge-graph.module';
 import { CredentialMeshModule } from './credential-mesh/credential-mesh.module';
 import { AssessmentIntelligenceModule } from './assessment-intelligence/assessment-intelligence.module';
-import { EdgeSyncModule } from './edge-sync/edge-sync.module';
 import { ClassroomModule } from './classroom/classroom.module';
 import { FeedbackModule } from './feedback/feedback.module';
 import { LearningLoopModule } from './learning-loop/learning-loop.module';
 import { TeacherOpsModule } from './teacher-ops/teacher-ops.module';
 import { ConsentModule } from './consent/consent.module';
+import { validateEnvironment } from './config/env.validation';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { DEFAULT_THROTTLE } from './security/throttle-config';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({ isGlobal: true, validate: validateEnvironment }),
     AuthModule,
     UsersModule,
     PrismaModule,

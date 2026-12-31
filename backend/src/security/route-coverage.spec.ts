@@ -13,6 +13,7 @@ import { collectRoutes } from './route-inventory';
 const PUBLIC_ROUTES = [
   'GET /',                              // hello/health
   'GET /health',                        // readiness/healthcheck (no secrets or user data)
+  'GET /health/ready',                  // database connectivity readiness check (no secrets or user data)
   'POST /auth/login',                   // credentials are the authentication
   'POST /auth/register',                // creates STUDENT accounts only, rate limited
   'GET /global-verification/:hash',     // public credential lookup by hash (reviewed: returns skill and an anonymous hash)

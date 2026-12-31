@@ -6,9 +6,15 @@ An early-stage prototype of an adaptive practice tool for school students, built
 - A student logs in, sees whether parent/guardian consent is active, picks a topic, and takes a short multiple-choice quiz drawn from a **teacher-reviewed question bank**. After each answer the system updates a simple mastery estimate and a target difficulty, and the next quiz favours unseen questions near that difficulty.
 - A teacher can create classes, enroll/remove student accounts by email, and delete classes (`/dashboard/teacher/classes`); create subjects/topics and author or bulk-import reviewed questions (`/dashboard/teacher/question-bank`); inspect live session numbers and answer-key flags (`/dashboard/teacher/pilot-report`); view enrolled student results (`/dashboard/teacher/analytics`); and set a student's target difficulty for any topic with a recorded reason and override history (`/dashboard/teacher/analytics/student/[id]`).
 - A student cannot start a quiz without an active parent/guardian consent record. Teachers can record, export, and revoke consent from the student detail page, and an admin can erase the student's practice data from the same page (confirmation required).
-- A public `/health` endpoint reports server readiness and key pilot flags without exposing secrets. Logins are rate limited (20 per minute per address) with in-memory account lockout (5 consecutive failed attempts lock the email for 15 minutes per server process), and responses carry standard security headers.
+- A public `/health` endpoint reports server readiness and key pilot flags without exposing secrets; `/health/ready` checks PostgreSQL connectivity. Every HTTP response carries an `x-request-id` correlation header, unexpected 500 errors return a sanitized JSON envelope (`AllExceptionsFilter`), and logins are rate limited (20 per minute per address) with in-memory account lockout (5 consecutive failed attempts lock the email for 15 minutes per server process).
 
 Run the checks yourself: `cd backend && npx tsc --noEmit && npx jest --testPathIgnorePatterns=e2e && npm run test:e2e && npx ts-node scripts/check-claims.ts`.
+
+## Run with Docker Compose
+```bash
+docker compose up --build
+```
+`docker-compose.yml` starts `postgres:16-alpine`, `backend` (running `prisma migrate deploy` on boot), and `frontend` with pilot-safe flags off and local-dev-only placeholder secrets (never use those defaults in production). See `backend/.env.example` and `frontend/.env.example` for all configuration variables.
 
 ## What it does not do
 No distress or content detection (a supervising adult is required), no persistent cross-restart/distributed account lockout (lockout state lives in memory), no spreadsheet-to-JSON importer (the UI supports a form and `.json` upload/paste), no UI for the richer `/learning-loop/*` endpoints, and no measured learning outcomes. The mastery update is a simple rule, not a full Bayesian model. Several other modules exist in the code (forum, scheduling, credentials, AI mentor, and more) that are **not part of the pilot** and have not been reviewed for it.

@@ -1,12 +1,15 @@
 "use client";
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import Link from "next/link";
 import { Sparkles } from "lucide-react";
 import { demoLoginsEnabled } from "@/lib/features.mjs";
 
-export default function LoginPage() {
+function LoginForm() {
   const { login } = useAuth();
+  const searchParams = useSearchParams();
+  const sessionExpired = searchParams.get("expired") === "1";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -129,6 +132,15 @@ export default function LoginPage() {
             </p>
           </div>
 
+          {sessionExpired && !error && (
+            <div
+              role="status"
+              className="p-4 rounded-[4px] bg-amber-50 text-amber-800 text-sm font-medium border border-amber-200"
+            >
+              Your session expired. Please sign in again.
+            </div>
+          )}
+
           {error && (
             <div className="p-4 rounded-[4px] bg-red-50 text-red-600 text-sm font-medium border border-red-100 flex items-start gap-2">
               <span className="mt-0.5">⚠️</span>
@@ -239,5 +251,13 @@ export default function LoginPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginForm />
+    </Suspense>
   );
 }

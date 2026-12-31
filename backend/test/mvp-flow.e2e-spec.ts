@@ -235,6 +235,7 @@ function createInMemoryPrisma() {
   const prisma: any = {
     $connect: async () => undefined,
     $disconnect: async () => undefined,
+    ping: async () => true,
     $transaction: async (ops: Promise<any>[]) => Promise.all(ops),
     user: makeBasicTable(state.users, 'u'),
     subject: makeBasicTable(state.subjects, 'sub'),
@@ -394,11 +395,15 @@ describe('MVP launch flow (e2e HTTP)', () => {
   it('runs the full student, teacher, consent, override, export, revoke, and erase flow', async () => {
     const http = app.getHttpServer();
 
-    // 0. Healthcheck is public and exposes no secrets.
+    // 0. Health & readiness endpoints are public, include x-request-id, and expose no secrets.
     const health = await request(http).get('/health').expect(200);
     expect(health.body.status).toBe('ok');
     expect(health.body.questionSource).toBe('BANK');
     expect(health.body.aiFeaturesEnabled).toBe(false);
+    expect(health.headers['x-request-id']).toBeTruthy();
+
+    const ready = await request(http).get('/health/ready').expect(200);
+    expect(ready.body).toEqual({ status: 'ready', db: 'up' });
 
     // 1. Public registration always creates a STUDENT and strips password hash.
     const reg = await request(http)

@@ -185,3 +185,18 @@ Each entry: what was decided, why, and what evidence supports it. Add new entrie
 - Context: `Settings` had fake non-interactive notification/animation toggles and stale `AuthContext` state; `Profile` lacked `MainLayout`; `Recent Sessions` loaded empty AI `/learning/history` with a dead Resume button; `Navbar` search input was inert; `GlobalSearch` linked to a missing `/dashboard/learn` route; landing page over-emphasized AI over reviewed practice; ESLint reported 28 errors/warnings across MVP files.
 - Decision: add `refreshUser()` to `AuthContext`, replace fake settings switches with real role/consent status, point `Sessions` to `/analytics/recent-sessions`, wire `Navbar` search to `⌘K` and avatar to `/dashboard/profile`, fix `GlobalSearch` routes, align landing copy, and clean all ESLint errors and warnings across the 24 MVP frontend files.
 - Evidence: `npx eslint` on all 24 MVP frontend files returns 0 errors and 0 warnings; `next build` exits 0.
+
+## D-040: Backend runtime framework (env validation, exception filter, request IDs, shutdown hooks, readiness)
+- Context: `validateEnvironment` and `AllExceptionsFilter` existed but were not wired into the app (and `AllExceptionsFilter` leaked raw exception objects on 500s); `PrismaService` lacked `onModuleDestroy()`; `main.ts` lacked shutdown hooks; no request correlation IDs or DB readiness probe existed; `seed.ts` created demo `password123` accounts unconditionally.
+- Decision: wire hardened `validateEnvironment` into `ConfigModule.forRoot`, register sanitized `AllExceptionsFilter` and `requestContextMiddleware` (`x-request-id` + metadata-only access log) in `configureApp`, add `PrismaService.onModuleDestroy`/`ping`, add `GET /health/ready`, enable shutdown hooks in `main.ts`, remove unused `EdgeSyncModule` import from `app.module.ts`, and skip demo account seeding when `NODE_ENV=production`.
+- Evidence: `backend/src/config/env.validation.spec.ts`, `backend/src/http-exception.filter.spec.ts`, `backend/src/security/request-context.middleware.spec.ts`, `backend/src/app.controller.spec.ts`, `backend/src/security/configure-app.spec.ts`, `backend/test/mvp-flow.e2e-spec.ts`.
+
+## D-041: Frontend runtime framework (route-level auth guards, 401 expiry handling, error/404 boundaries)
+- Context: dashboard pages duplicated auth checks inconsistently (several omitted redirects); `axios.ts` accessed `localStorage` without an SSR guard, had no timeout, and ignored `401` token expiry; no `not-found.tsx` existed; `layout.tsx` registered `/sw.js` in development.
+- Decision: add SSR-safe `axios.ts` with 15s timeout and 401 session-expiry handler (`lib/api-error.mjs`), cross-tab storage logout sync in `AuthContext`, `RequireAuth` wrappers in `app/dashboard/layout.tsx` and `app/dashboard/teacher/layout.tsx`, `?expired=1` login banner wrapped in `<Suspense>`, styled `not-found.tsx` / `error.tsx` / `dashboard/error.tsx`, and prod-only SW registration.
+- Evidence: `frontend/lib/api-error.test.mjs`, `frontend` `tsc`, `eslint`, and `next build` (exit 0, 35/35 static pages).
+
+## D-042: Containerization and local full-stack configuration templates
+- Context: no `Dockerfile`, `docker-compose.yml`, or `frontend/.env.example` existed for reproducible local or containerized runs.
+- Decision: add multi-stage non-root `backend/Dockerfile` and `frontend/Dockerfile` with `.dockerignore` files, `docker-compose.yml` (`postgres:16-alpine` + backend running `prisma migrate deploy` + frontend with pilot-safe defaults and dev-only placeholder secrets), and `frontend/.env.example`.
+- Evidence: files committed in repository. **Not built/started with Docker in this environment (Docker is not installed here).**

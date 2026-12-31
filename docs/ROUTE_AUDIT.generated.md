@@ -1,4 +1,4 @@
-# Route inventory (generated, 143 routes)
+# Route inventory (generated, 144 routes)
 
 Read from decorator metadata. "Login" = JwtAuthGuard present. "Knows caller" = the handler receives the request object, so it can tell who is calling; a login-only route that does not can only be safe if it serves the same public data to everyone. Ownership checks inside handlers are NOT shown here.
 
@@ -76,6 +76,7 @@ Read from decorator metadata. "Login" = JwtAuthGuard present. "Knows caller" = t
 | GET | /goals/progress | yes | - | yes | GoalController |
 | GET | /goals | yes | - | yes | GoalController |
 | POST | /goals | yes | - | yes | GoalController |
+| GET | /health/ready | **NO** | - | no | AppController |
 | GET | /health | **NO** | - | no | AppController |
 | GET | /learning-loop/audit/:studentId | yes | - | yes | LearningLoopController |
 | POST | /learning-loop/context | yes | - | yes | LearningLoopController |
