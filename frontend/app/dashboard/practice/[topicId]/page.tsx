@@ -7,6 +7,7 @@ import { ThinkingIndicator } from "@/app/components/ThinkingIndicator";
 import { VoiceTutor } from "@/app/components/workspace/VoiceTutor";
 import { aiMentorEnabled, practiceLoadMessage, practiceSubmitMessage } from "@/lib/practice-errors.mjs";
 import {
+  ArrowLeft,
   Award,
   Zap,
   RotateCcw,
@@ -311,82 +312,113 @@ export default function PracticePage() {
     );
   }
 
+  const answeredCount = Object.keys(answers).length;
+  const progressPct = questions.length > 0 ? Math.round((answeredCount / questions.length) * 100) : 0;
+
   return (
-    <div className={`grid grid-cols-1 ${gridCols} min-h-screen bg-muted/20 gap-4 p-4`}>
-      <div className="flex flex-col overflow-y-auto w-full max-w-3xl mx-auto py-8 px-4">
-        <div className="mb-8 flex items-center justify-between">
-          <button
-            onClick={() => router.back()}
-            className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-          >
-            &larr; Back
-          </button>
-          <h1 className="text-2xl font-bold text-foreground">
-            Practice Session
-          </h1>
-          <span className="text-xs font-medium text-muted-foreground bg-card border border-border px-2.5 py-1 rounded-full">
-            {Object.keys(answers).length} / {questions.length}
-          </span>
-        </div>
-
-        <div className="space-y-6">
-          {questions.map((q, index) => (
-            <div
-              key={q.id}
-              className="bg-card shadow-sm border border-border overflow-hidden sm:rounded-lg p-6"
+    <div className={`grid grid-cols-1 ${gridCols} min-h-screen bg-background gap-4`}>
+      <div className="flex flex-col overflow-y-auto w-full">
+        {/* Minimal focus header */}
+        <header className="sticky top-0 z-20 border-b border-border bg-card/95 backdrop-blur-md">
+          <div className="max-w-3xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+            <button
+              type="button"
+              onClick={() => router.back()}
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
             >
-              <h3 className="text-lg font-medium text-foreground mb-4">
-                {index + 1}. {q.content}
-              </h3>
-              <div className="space-y-2">
-                {q.options.map((option) => (
-                  <label
-                    key={option}
-                    className="flex items-center space-x-3 p-3 rounded-md border border-input hover:bg-muted/50 cursor-pointer transition-colors"
-                  >
-                    <input
-                      type="radio"
-                      name={q.id}
-                      value={option}
-                      checked={answers[q.id] === option}
-                      onChange={() => handleOptionSelect(q.id, option)}
-                      className="h-4 w-4 text-primary focus:ring-ring border-input"
-                    />
-                    <span className="text-foreground">{option}</span>
-                  </label>
-                ))}
-              </div>
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Back
+            </button>
+            <div className="text-center min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Adaptive Practice
+              </p>
+              <h1 className="text-sm sm:text-base font-bold text-foreground truncate">
+                Practice Session
+              </h1>
             </div>
-          ))}
-        </div>
-
-        {submitError && (
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 p-3.5" role="alert">
-            <p className="text-sm text-destructive">{submitError}</p>
-            {(submitStatus === 400 || submitStatus === 409) && (
-              <button
-                onClick={generateQuiz}
-                className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-card border border-border text-foreground hover:bg-muted transition-colors"
-              >
-                Start New Quiz
-              </button>
-            )}
+            <span className="text-xs font-semibold text-primary bg-primary/10 border border-primary/20 px-3 py-1 rounded-full shrink-0">
+              Answered {answeredCount} / {questions.length}
+            </span>
           </div>
-        )}
-        <div className="mt-8 flex justify-end">
-          <button
-            onClick={submitQuiz}
-            disabled={submitting}
-            className={`inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md shadow-sm text-primary-foreground bg-primary hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-ring transition-colors ${submitting ? "opacity-50 cursor-not-allowed" : ""}`}
-          >
-            {submitting ? "Submitting..." : "Submit Answers"}
-          </button>
+          <div className="h-1 w-full bg-muted overflow-hidden" role="progressbar" aria-valuenow={progressPct} aria-valuemin={0} aria-valuemax={100}>
+            <div
+              className="h-full bg-primary transition-all duration-300"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+        </header>
+
+        <div className="w-full max-w-3xl mx-auto py-8 px-4 sm:px-6">
+          <div className="space-y-6">
+            {questions.map((q, index) => (
+              <div
+                key={q.id}
+                className="bg-card shadow-sm border border-border overflow-hidden rounded-2xl p-6"
+              >
+                <h3 className="text-base sm:text-lg font-medium text-foreground mb-4">
+                  <span className="text-primary font-bold mr-1.5">{index + 1}.</span>
+                  {q.content}
+                </h3>
+                <div className="space-y-2">
+                  {q.options.map((option) => {
+                    const selected = answers[q.id] === option;
+                    return (
+                      <label
+                        key={option}
+                        className={`flex items-center space-x-3 p-3.5 rounded-xl border cursor-pointer transition-colors ${
+                          selected
+                            ? "border-primary bg-primary/10 text-foreground"
+                            : "border-border bg-background/50 hover:bg-muted/60 text-foreground"
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name={q.id}
+                          value={option}
+                          checked={selected}
+                          onChange={() => handleOptionSelect(q.id, option)}
+                          className="h-4 w-4 accent-primary"
+                        />
+                        <span className="text-sm sm:text-base">{option}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {submitError && (
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 p-3.5" role="alert">
+              <p className="text-sm text-destructive">{submitError}</p>
+              {(submitStatus === 400 || submitStatus === 409) && (
+                <button
+                  type="button"
+                  onClick={generateQuiz}
+                  className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-card border border-border text-foreground hover:bg-muted transition-colors"
+                >
+                  Start New Quiz
+                </button>
+              )}
+            </div>
+          )}
+          <div className="mt-8 flex justify-end pb-8">
+            <button
+              type="button"
+              onClick={submitQuiz}
+              disabled={submitting}
+              className={`inline-flex items-center px-6 py-3 rounded-xl text-sm sm:text-base font-semibold shadow-sm text-primary-foreground bg-primary hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-ring transition-colors ${submitting ? "opacity-50 cursor-not-allowed" : ""}`}
+            >
+              {submitting ? "Submitting..." : "Submit Answers"}
+            </button>
+          </div>
         </div>
       </div>
 
       {/* AI Mentor Sidebar (off by default) */}
       {aiOn && (
-        <div className="flex flex-col h-[calc(100vh-2rem)] sticky top-4">
+        <div className="flex flex-col h-[calc(100vh-2rem)] sticky top-4 p-4">
           <VoiceTutor topicId={topicId as string} topicTitle="Practice Session" />
         </div>
       )}

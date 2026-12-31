@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import MainLayout from "@/app/components/MainLayout";
+import { PageHeader } from "@/components/ui/page-header";
+import { StatCard } from "@/components/ui/stat-card";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { EmptyState } from "@/components/ui/empty-state";
 import { useAuth } from "@/context/AuthContext";
 import api from "@/lib/axios";
 import {
@@ -64,7 +67,6 @@ const pct = (v: number | null) => (v === null ? "n/a" : `${Math.round(v * 100)}%
 
 export default function PilotReportPage() {
   const { user, isLoading: authLoading } = useAuth();
-  const router = useRouter();
   const isStaff = user?.role === "TEACHER" || user?.role === "ADMIN";
 
   const [subjects, setSubjects] = useState<SubjectOption[]>([]);
@@ -74,11 +76,7 @@ export default function PilotReportPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!authLoading && !user) {
-      router.push("/auth/login");
-      return;
-    }
-    if (!user || !isStaff) return;
+    if (authLoading || !user || !isStaff) return;
     let cancelled = false;
     api
       .get<SubjectOption[]>("/subjects")
@@ -99,7 +97,7 @@ export default function PilotReportPage() {
     return () => {
       cancelled = true;
     };
-  }, [authLoading, user, isStaff, router]);
+  }, [authLoading, user, isStaff]);
 
   useEffect(() => {
     if (!user || !isStaff || !selectedTopicId) return;
@@ -144,53 +142,53 @@ export default function PilotReportPage() {
   return (
     <MainLayout>
       <div className="max-w-6xl mx-auto p-6 sm:p-8 space-y-8">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="p-3 bg-primary/10 rounded-xl">
-              <ClipboardCheck className="h-7 w-7 text-primary" />
+        <PageHeader
+          title="Pilot Report & Item Flags"
+          description="Live session numbers, completion rates, student progress, and answer-key checks for your enrolled students."
+          icon={ClipboardCheck}
+          breadcrumbs={[
+            { label: "Dashboard", href: "/dashboard" },
+            { label: "Analytics Hub", href: "/dashboard/teacher/analytics" },
+            { label: "Pilot Report" },
+          ]}
+          actions={
+            <div className="flex flex-wrap items-center gap-2 print:hidden">
+              <select
+                value={selectedTopicId}
+                onChange={(e) => setSelectedTopicId(e.target.value)}
+                aria-label="Select topic for pilot report"
+                className="px-3 py-2 text-sm rounded-xl border border-border bg-card text-foreground"
+              >
+                {allTopics.length === 0 && <option value="">No topics available</option>}
+                {allTopics.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.subjectName} / {t.title}
+                  </option>
+                ))}
+              </select>
+              {report && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleDownloadJson}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-card text-xs font-semibold text-foreground hover:bg-muted transition-colors"
+                  >
+                    <Download className="h-4 w-4 text-primary" />
+                    Export JSON
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-card text-xs font-semibold text-foreground hover:bg-muted transition-colors"
+                  >
+                    <Printer className="h-4 w-4 text-primary" />
+                    Print
+                  </button>
+                </>
+              )}
             </div>
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-bold text-foreground">
-                Pilot Report &amp; Item Flags
-              </h1>
-              <p className="text-sm text-muted-foreground">
-                Live session numbers, completion rates, student progress, and answer-key checks for your enrolled students.
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 print:hidden">
-            <select
-              value={selectedTopicId}
-              onChange={(e) => setSelectedTopicId(e.target.value)}
-              className="px-3 py-2 text-sm rounded-xl border border-border bg-card text-foreground"
-            >
-              {allTopics.length === 0 && <option value="">No topics available</option>}
-              {allTopics.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.subjectName} / {t.title}
-                </option>
-              ))}
-            </select>
-            {report && (
-              <>
-                <button
-                  onClick={handleDownloadJson}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-card text-xs font-semibold hover:bg-muted"
-                >
-                  <Download className="h-4 w-4 text-primary" />
-                  Export JSON
-                </button>
-                <button
-                  onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-card text-xs font-semibold hover:bg-muted"
-                >
-                  <Printer className="h-4 w-4 text-primary" />
-                  Print
-                </button>
-              </>
-            )}
-          </div>
-        </div>
+          }
+        />
 
         {!authLoading && user && !isStaff ? (
           <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-6 flex items-center gap-3 text-destructive">
@@ -208,9 +206,11 @@ export default function PilotReportPage() {
             Building report from database...
           </div>
         ) : !report ? (
-          <div className="rounded-2xl border border-dashed border-border p-12 text-center text-sm text-muted-foreground">
-            Create a topic and add reviewed questions in Question Bank to generate a pilot report.
-          </div>
+          <EmptyState
+            icon={ClipboardCheck}
+            title="No pilot report yet"
+            description="Create a topic and add reviewed questions in Question Bank to generate a pilot report."
+          />
         ) : (
           <div className="space-y-6">
             <p className="text-xs text-muted-foreground">
@@ -239,10 +239,7 @@ export default function PilotReportPage() {
                 { label: "Students w/o Consent", value: report.totals.studentsWithoutConsent },
                 { label: "Active Students", value: report.totals.studentsWithSession },
               ].map((stat) => (
-                <div key={stat.label} className="bg-card border border-border rounded-2xl p-4 shadow-sm">
-                  <p className="text-xs text-muted-foreground">{stat.label}</p>
-                  <p className="text-xl font-bold text-foreground mt-1">{stat.value}</p>
-                </div>
+                <StatCard key={stat.label} label={stat.label} value={stat.value} />
               ))}
             </div>
 
@@ -342,12 +339,9 @@ export default function PilotReportPage() {
                             ) : (
                               <div className="flex flex-wrap gap-1">
                                 {it.flags.map((f) => (
-                                  <span
-                                    key={f}
-                                    className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                                  >
+                                  <StatusBadge key={f} tone="warning">
                                     {f}
-                                  </span>
+                                  </StatusBadge>
                                 ))}
                               </div>
                             )}

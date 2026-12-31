@@ -1,78 +1,75 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 
 type Theme = "light" | "dark" | "system";
 
 interface ThemeContextValue {
-    theme: Theme;
-    toggle: () => void;
-    setTheme: (t: Theme) => void;
+  theme: Theme;
+  toggle: () => void;
+  setTheme: (t: Theme) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
-    theme: "light",
-    toggle: () => { },
-    setTheme: () => { },
+  theme: "system",
+  toggle: () => undefined,
+  setTheme: () => undefined,
 });
 
+function applyTheme(t: Theme) {
+  if (typeof document === "undefined") return;
+  const root = document.documentElement;
+  const prefersDark =
+    typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  const resolved = t === "system" ? (prefersDark ? "dark" : "light") : t;
+  root.classList.toggle("dark", resolved === "dark");
+}
+
+function readInitialTheme(): Theme {
+  if (typeof window === "undefined") return "system";
+  const saved = window.localStorage.getItem("theme");
+  if (saved === "light" || saved === "dark" || saved === "system") return saved;
+  return "system";
+}
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-    const [theme, setTheme] = useState<Theme>("light");
-    const [mounted, setMounted] = useState(false);
+  const [theme, setThemeState] = useState<Theme>(readInitialTheme);
 
-    const applyTheme = (t: Theme) => {
-        const root = document.documentElement;
-        let actualTheme: "light" | "dark" = t === "system"
-            ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
-            : t;
+  useEffect(() => {
+    applyTheme(theme);
+    if (theme !== "system") return;
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const listener = () => applyTheme("system");
+    media.addEventListener("change", listener);
+    return () => media.removeEventListener("change", listener);
+  }, [theme]);
 
-        if (actualTheme === "dark") {
-            root.classList.add("dark");
-        } else {
-            root.classList.remove("dark");
-        }
-    };
+  const setTheme = useCallback((next: Theme) => {
+    setThemeState(next);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("theme", next);
+    }
+    applyTheme(next);
+  }, []);
 
-    // On mount: read from localStorage
-    useEffect(() => {
-        const saved = localStorage.getItem("theme") as Theme | null;
-        const preferred = saved ?? "system";
-        setTheme(preferred);
-        applyTheme(preferred);
-        setMounted(true);
-    }, []);
+  const toggle = useCallback(() => {
+    setThemeState((prev) => {
+      const next: Theme = prev === "dark" ? "light" : "dark";
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem("theme", next);
+      }
+      applyTheme(next);
+      return next;
+    });
+  }, []);
 
-    // Listen for system theme changes if in system mode
-    useEffect(() => {
-        if (theme !== "system") return;
-
-        const media = window.matchMedia("(prefers-color-scheme: dark)");
-        const listener = () => applyTheme("system");
-        media.addEventListener("change", listener);
-        return () => media.removeEventListener("change", listener);
-    }, [theme]);
-
-    const toggle = () => {
-        const next: Theme = theme === "light" ? "dark" : "light";
-        updateTheme(next);
-    };
-
-    const updateTheme = (t: Theme) => {
-        setTheme(t);
-        localStorage.setItem("theme", t);
-        applyTheme(t);
-    };
-
-    // Prevent flash — render children only after mount
-    if (!mounted) return <>{children}</>;
-
-    return (
-        <ThemeContext.Provider value={{ theme, toggle, setTheme: updateTheme }}>
-            {children}
-        </ThemeContext.Provider>
-    );
+  return (
+    <ThemeContext.Provider value={{ theme, toggle, setTheme }}>
+      {children}
+    </ThemeContext.Provider>
+  );
 }
 
 export function useTheme() {
-    return useContext(ThemeContext);
+  return useContext(ThemeContext);
 }

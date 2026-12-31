@@ -1,8 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import MainLayout from "@/app/components/MainLayout";
+import { PageHeader } from "@/components/ui/page-header";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { useAuth } from "@/context/AuthContext";
 import api from "@/lib/axios";
 import {
@@ -53,7 +56,6 @@ function getApiError(err: unknown, fallback: string): string {
 
 export default function QuestionBankPage() {
   const { user, isLoading: authLoading } = useAuth();
-  const router = useRouter();
   const isStaff = user?.role === "TEACHER" || user?.role === "ADMIN";
 
   const [subjects, setSubjects] = useState<SubjectItem[]>([]);
@@ -84,6 +86,10 @@ export default function QuestionBankPage() {
   // Bulk JSON import
   const [importJson, setImportJson] = useState("");
   const [importing, setImporting] = useState(false);
+
+  // Delete confirmation dialog
+  const [deleteTarget, setDeleteTarget] = useState<BankQuestion | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadSubjects = useCallback(async (preferTopicId?: string) => {
     try {
@@ -121,11 +127,7 @@ export default function QuestionBankPage() {
   }, []);
 
   useEffect(() => {
-    if (!authLoading && !user) {
-      router.push("/auth/login");
-      return;
-    }
-    if (!user || !isStaff) return;
+    if (authLoading || !user || !isStaff) return;
     let cancelled = false;
     api
       .get<SubjectItem[]>("/subjects")
@@ -148,7 +150,7 @@ export default function QuestionBankPage() {
     return () => {
       cancelled = true;
     };
-  }, [authLoading, user, isStaff, router]);
+  }, [authLoading, user, isStaff]);
 
   useEffect(() => {
     if (!user || !isStaff || !selectedTopicId) return;
@@ -253,14 +255,19 @@ export default function QuestionBankPage() {
     }
   };
 
-  const handleDeleteQuestion = async (questionId: string) => {
+  const handleDeleteQuestion = async () => {
+    if (!deleteTarget) return;
     setNotice(null);
+    setDeleting(true);
     try {
-      await api.delete(`/practice/bank/questions/${questionId}`);
+      await api.delete(`/practice/bank/questions/${deleteTarget.id}`);
       setNotice({ type: "ok", text: "Question removed from bank." });
+      setDeleteTarget(null);
       await loadQuestions(selectedTopicId);
     } catch (err) {
       setNotice({ type: "err", text: getApiError(err, "Could not delete question.") });
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -313,19 +320,16 @@ export default function QuestionBankPage() {
   return (
     <MainLayout>
       <div className="max-w-6xl mx-auto p-6 sm:p-8 space-y-8">
-        <div className="flex items-center gap-3">
-          <div className="p-3 bg-primary/10 rounded-xl">
-            <BookOpen className="h-7 w-7 text-primary" />
-          </div>
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-foreground">
-              Question Bank &amp; Curriculum
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              Create subjects and topics, author reviewed questions, or import an item-bank JSON file.
-            </p>
-          </div>
-        </div>
+        <PageHeader
+          title="Question Bank & Curriculum"
+          description="Create subjects and topics, author reviewed questions, or import an item-bank JSON file."
+          icon={BookOpen}
+          breadcrumbs={[
+            { label: "Dashboard", href: "/dashboard" },
+            { label: "Analytics Hub", href: "/dashboard/teacher/analytics" },
+            { label: "Question Bank" },
+          ]}
+        />
 
         {!authLoading && user && !isStaff ? (
           <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-6 flex items-center gap-3 text-destructive">
@@ -458,9 +462,11 @@ export default function QuestionBankPage() {
                   <Loader2 className="h-4 w-4 animate-spin text-primary" /> Loading questions...
                 </div>
               ) : questions.length === 0 ? (
-                <p className="text-sm text-muted-foreground py-6 text-center border border-dashed border-border rounded-xl">
-                  No reviewed bank questions for this topic yet. Add one below or import a JSON file.
-                </p>
+                <EmptyState
+                  icon={BookOpen}
+                  title="No reviewed questions yet"
+                  description="Add a reviewed question below or import a validated item-bank JSON file for this topic."
+                />
               ) : (
                 <div className="space-y-3">
                   {questions.map((q, idx) => (
@@ -471,9 +477,9 @@ export default function QuestionBankPage() {
                       <div className="space-y-2 flex-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-xs font-bold text-primary">Q{idx + 1}</span>
-                          <span className="text-[11px] px-2 py-0.5 rounded-full bg-muted border border-border text-muted-foreground">
+                          <StatusBadge tone="neutral">
                             Difficulty {q.difficulty.toFixed(2)}
-                          </span>
+                          </StatusBadge>
                           <span className="text-[11px] text-muted-foreground">
                             {q.answerCount} student answer{q.answerCount === 1 ? "" : "s"}
                           </span>
@@ -500,7 +506,7 @@ export default function QuestionBankPage() {
                       <button
                         type="button"
                         disabled={q.answerCount > 0}
-                        onClick={() => handleDeleteQuestion(q.id)}
+                        onClick={() => setDeleteTarget(q)}
                         title={
                           q.answerCount > 0
                             ? "Questions with recorded student answers cannot be deleted"
@@ -669,6 +675,17 @@ export default function QuestionBankPage() {
           </>
         )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete question?"
+        description="This permanently removes the unused question from the bank. Questions with recorded student answers are protected."
+        confirmLabel="Delete question"
+        destructive
+        busy={deleting}
+        onConfirm={handleDeleteQuestion}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </MainLayout>
   );
 }

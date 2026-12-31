@@ -2,10 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import MainLayout from "@/app/components/MainLayout";
+import { PageHeader } from "@/components/ui/page-header";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { EmptyState } from "@/components/ui/empty-state";
 import { useAuth } from "@/context/AuthContext";
 import api from "@/lib/axios";
+import { getApiErrorMessage } from "@/lib/api-error.mjs";
 import {
   Users,
   Plus,
@@ -33,18 +36,18 @@ interface TeacherClass {
   enrollments: { student: EnrolledStudent }[];
 }
 
-function getApiErr(err: unknown, fallback: string): string {
-  const msg = (err as { response?: { data?: { message?: string | string[] } } })?.response?.data?.message;
-  if (Array.isArray(msg)) return msg.join(" ");
-  return msg || fallback;
-}
-
 export default function TeacherClassesPage() {
   const { user, isLoading: authLoading } = useAuth();
-  const router = useRouter();
   const [classes, setClasses] = useState<TeacherClass[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<{
+    classId: string;
+    studentId: string;
+    studentName: string;
+  } | null>(null);
+  const [deleteClassTarget, setDeleteClassTarget] = useState<{ id: string; name: string } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
 
   const [className, setClassName] = useState("");
   const [subject, setSubject] = useState("Mathematics");
@@ -65,23 +68,17 @@ export default function TeacherClassesPage() {
       const res = await api.get("/teacher/classes");
       setClasses(res.data || []);
     } catch (err: unknown) {
-      setError(getApiErr(err, "Failed to load classes."));
+      setError(getApiErrorMessage(err, "Failed to load classes."));
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    if (!authLoading && !user) {
-      router.push("/auth/login");
-      return;
+    if (!authLoading && user && isStaff) {
+      void fetchClasses();
     }
-    if (user && isStaff) {
-      fetchClasses();
-    } else if (!authLoading && user && !isStaff) {
-      setLoading(false);
-    }
-  }, [authLoading, user, isStaff, router, fetchClasses]);
+  }, [authLoading, user, isStaff, fetchClasses]);
 
   const handleCreateClass = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -101,7 +98,7 @@ export default function TeacherClassesPage() {
     } catch (err: unknown) {
       setCreateMessage({
         type: "err",
-        text: getApiErr(err, "Failed to create class."),
+        text: getApiErrorMessage(err, "Failed to create class."),
       });
     } finally {
       setCreating(false);
@@ -139,7 +136,7 @@ export default function TeacherClassesPage() {
         [classId]: {
           busy: false,
           type: "err",
-          text: getApiErr(
+          text: getApiErrorMessage(
             err,
             "Could not enroll students. Confirm each email belongs to an existing student account.",
           ),
@@ -148,64 +145,74 @@ export default function TeacherClassesPage() {
     }
   };
 
-  const handleRemoveStudent = async (classId: string, studentId: string, studentName: string) => {
-    if (!window.confirm(`Remove ${studentName} from this class?`)) return;
-    setEnrollStatus((p) => ({ ...p, [classId]: { busy: true } }));
+  const confirmRemoveStudent = async () => {
+    if (!removeTarget) return;
+    setConfirmBusy(true);
     try {
-      await api.delete(`/teacher/classes/${classId}/students/${studentId}`);
+      await api.delete(`/teacher/classes/${removeTarget.classId}/students/${removeTarget.studentId}`);
       setEnrollStatus((p) => ({
         ...p,
-        [classId]: { busy: false, type: "ok", text: `Removed ${studentName} from class.` },
+        [removeTarget.classId]: {
+          busy: false,
+          type: "ok",
+          text: `Removed ${removeTarget.studentName} from class.`,
+        },
       }));
+      setRemoveTarget(null);
       await fetchClasses();
     } catch (err: unknown) {
       setEnrollStatus((p) => ({
         ...p,
-        [classId]: {
+        [removeTarget.classId]: {
           busy: false,
           type: "err",
-          text: getApiErr(err, "Failed to remove student."),
+          text: getApiErrorMessage(err, "Failed to remove student."),
         },
       }));
+      setRemoveTarget(null);
+    } finally {
+      setConfirmBusy(false);
     }
   };
 
-  const handleDeleteClass = async (classId: string, name: string) => {
-    if (!window.confirm(`Delete class "${name}"? Student accounts and quiz history are kept.`)) return;
+  const confirmDeleteClass = async () => {
+    if (!deleteClassTarget) return;
+    setConfirmBusy(true);
     setError(null);
     try {
-      await api.delete(`/teacher/classes/${classId}`);
+      await api.delete(`/teacher/classes/${deleteClassTarget.id}`);
+      setDeleteClassTarget(null);
       await fetchClasses();
     } catch (err: unknown) {
-      setError(getApiErr(err, "Failed to delete class."));
+      setError(getApiErrorMessage(err, "Failed to delete class."));
+      setDeleteClassTarget(null);
+    } finally {
+      setConfirmBusy(false);
     }
   };
 
   return (
     <MainLayout>
       <div className="max-w-5xl mx-auto p-6 sm:p-8 space-y-8">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="p-3 bg-primary/10 rounded-xl">
-              <Users className="h-7 w-7 text-primary" />
-            </div>
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-bold text-foreground">
-                Classes &amp; Roster
-              </h1>
-              <p className="text-sm text-muted-foreground">
-                Create a class and enroll student accounts so they appear in your analytics and consent controls.
-              </p>
-            </div>
-          </div>
-          <Link
-            href="/dashboard/teacher/analytics"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-border bg-card text-sm font-medium text-foreground hover:bg-muted transition-colors"
-          >
-            Analytics Hub
-            <ChevronRight className="h-4 w-4" />
-          </Link>
-        </div>
+        <PageHeader
+          title="Classes & Roster"
+          description="Create a class and enroll student accounts so they appear in your analytics and consent controls."
+          icon={Users}
+          breadcrumbs={[
+            { label: "Dashboard", href: "/dashboard" },
+            { label: "Analytics Hub", href: "/dashboard/teacher/analytics" },
+            { label: "Classes & Roster" },
+          ]}
+          actions={
+            <Link
+              href="/dashboard/teacher/analytics"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-border bg-card text-sm font-medium text-foreground hover:bg-muted transition-colors"
+            >
+              Analytics Hub
+              <ChevronRight className="h-4 w-4" />
+            </Link>
+          }
+        />
 
         {!authLoading && user && !isStaff ? (
           <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-6 flex items-center gap-3 text-destructive">
@@ -312,13 +319,11 @@ export default function TeacherClassesPage() {
                 <p className="text-sm">Loading classes...</p>
               </div>
             ) : classes.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-border bg-card/50 p-12 text-center">
-                <BookOpen className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-                <h3 className="text-base font-semibold text-foreground">No classes yet</h3>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Create your first class above, then enroll student accounts by email.
-                </p>
-              </div>
+              <EmptyState
+                icon={BookOpen}
+                title="No classes yet"
+                description="Create your first class above, then enroll student accounts by email."
+              />
             ) : (
               <div className="space-y-5">
                 {classes.map((cls) => {
@@ -339,7 +344,7 @@ export default function TeacherClassesPage() {
                         </div>
                         <button
                           type="button"
-                          onClick={() => handleDeleteClass(cls.id, cls.name)}
+                          onClick={() => setDeleteClassTarget({ id: cls.id, name: cls.name })}
                           className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-destructive/30 text-xs font-medium text-destructive hover:bg-destructive/10 transition-colors"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -421,7 +426,11 @@ export default function TeacherClassesPage() {
                                   <button
                                     type="button"
                                     onClick={() =>
-                                      handleRemoveStudent(cls.id, student.id, student.name || student.email)
+                                      setRemoveTarget({
+                                        classId: cls.id,
+                                        studentId: student.id,
+                                        studentName: student.name || student.email,
+                                      })
                                     }
                                     className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-destructive transition-colors"
                                     title="Remove student from class"
@@ -443,6 +452,28 @@ export default function TeacherClassesPage() {
           </>
         )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(removeTarget)}
+        title="Remove student from class?"
+        description={`${removeTarget?.studentName ?? "This student"} will be removed from this class roster. Their quiz history and consent records are not deleted.`}
+        confirmLabel="Remove"
+        destructive
+        busy={confirmBusy}
+        onCancel={() => setRemoveTarget(null)}
+        onConfirm={() => void confirmRemoveStudent()}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteClassTarget)}
+        title="Delete class?"
+        description={`Delete "${deleteClassTarget?.name ?? ""}"? Student accounts, consent records, and quiz history will be preserved.`}
+        confirmLabel="Delete Class"
+        destructive
+        busy={confirmBusy}
+        onCancel={() => setDeleteClassTarget(null)}
+        onConfirm={() => void confirmDeleteClass()}
+      />
     </MainLayout>
   );
 }

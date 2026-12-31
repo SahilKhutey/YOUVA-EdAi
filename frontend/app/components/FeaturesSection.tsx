@@ -103,7 +103,7 @@ export default function FeaturesSection() {
   };
 
   return (
-    <div className="py-12 bg-white" id="features">
+    <div className="py-16 bg-card border-t border-border" id="features">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="lg:text-center">
           <h2 className="text-base text-primary font-semibold tracking-wide uppercase">

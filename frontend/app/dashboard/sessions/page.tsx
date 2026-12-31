@@ -1,6 +1,8 @@
 "use client";
 
 import MainLayout from "@/app/components/MainLayout";
+import { PageHeader } from "@/components/ui/page-header";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Clock, PlayCircle, BookOpen, AlertCircle, Loader2 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -44,12 +46,15 @@ export default function RecentSessionsPage() {
   return (
     <MainLayout>
       <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-6">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Recent Sessions</h1>
-          <p className="text-muted-foreground text-sm mt-1">
-            Review your completed adaptive practice quizzes and jump back in.
-          </p>
-        </div>
+        <PageHeader
+          title="Recent Sessions"
+          description="Review your completed adaptive practice quizzes and jump back in."
+          icon={Clock}
+          breadcrumbs={[
+            { label: "Dashboard", href: "/dashboard" },
+            { label: "Recent Sessions" },
+          ]}
+        />
 
         {error && (
           <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-4 flex items-center gap-2 text-sm text-destructive">
@@ -64,18 +69,20 @@ export default function RecentSessionsPage() {
             Loading history...
           </div>
         ) : sessions.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-border p-12 text-center space-y-3">
-            <BookOpen className="h-10 w-10 text-muted-foreground mx-auto" />
-            <p className="text-sm text-muted-foreground">
-              No completed practice sessions yet.
-            </p>
-            <button
-              onClick={() => router.push("/dashboard/subjects")}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90"
-            >
-              Browse Subjects
-            </button>
-          </div>
+          <EmptyState
+            icon={BookOpen}
+            title="No completed sessions yet"
+            description="Complete a practice quiz to see your score history and jump back into any topic."
+            action={
+              <button
+                type="button"
+                onClick={() => router.push("/dashboard/subjects")}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"
+              >
+                Browse Subjects
+              </button>
+            }
+          />
         ) : (
           <div className="grid gap-4">
             {sessions.map((session) => (

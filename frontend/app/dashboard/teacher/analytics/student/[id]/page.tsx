@@ -2,10 +2,11 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/context/AuthContext";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
+import MainLayout from "@/app/components/MainLayout";
+import { PageHeader } from "@/components/ui/page-header";
 import api from "@/lib/axios";
 import {
-    ArrowLeft,
     BookOpen,
     Flame,
     Star,
@@ -117,7 +118,6 @@ function MasteryBar({ value }: { value: number }) {
 export default function StudentDetailPage() {
     const { user } = useAuth();
     const { id } = useParams<{ id: string }>();
-    const router = useRouter();
     const [student, setStudent] = useState<StudentDetail | null>(null);
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState<"mastery" | "sessions" | "mistakes" | "overrides">("mastery");
@@ -331,17 +331,21 @@ export default function StudentDetailPage() {
 
     if (loading) {
         return (
-            <div className="flex items-center justify-center min-h-[60vh]">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            </div>
+            <MainLayout>
+                <div className="flex items-center justify-center min-h-[60vh]">
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                </div>
+            </MainLayout>
         );
     }
 
     if (!student) {
         return (
-            <div className="max-w-3xl mx-auto py-12 px-4 text-center">
-                <p className="text-muted-foreground">Student not found or unauthorized.</p>
-            </div>
+            <MainLayout>
+                <div className="max-w-3xl mx-auto py-12 px-4 text-center">
+                    <p className="text-muted-foreground">Student not found or unauthorized.</p>
+                </div>
+            </MainLayout>
         );
     }
 
@@ -373,37 +377,39 @@ export default function StudentDetailPage() {
     const stats = student.stats;
 
     return (
-        <div className="max-w-5xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-6">
-            {/* Back navigation + Actions */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <button
-                    onClick={() => router.back()}
-                    className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
-                >
-                    <ArrowLeft className="h-4 w-4" />
-                    Back to Analytics Hub
-                </button>
-                <div className="flex items-center gap-2">
-                    <button
-                        onClick={handleExportData}
-                        disabled={exporting}
-                        className="flex items-center gap-1.5 px-4 py-2 bg-card border border-border rounded-xl text-sm font-semibold text-foreground hover:bg-muted transition-colors disabled:opacity-50"
-                        title="Download complete student export (JSON)"
-                    >
-                        <Download className="h-4 w-4 text-emerald-500" />
-                        {exporting ? "Exporting..." : "Export Data"}
-                    </button>
-                    <a
-                        href={`/dashboard/teacher/analytics/student/${id}/report`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-1.5 px-4 py-2 bg-card border border-border rounded-xl text-sm font-semibold text-foreground hover:bg-muted transition-colors"
-                    >
-                        <Printer className="h-4 w-4 text-primary" />
-                        Print Report
-                    </a>
-                </div>
-            </div>
+        <MainLayout>
+        <div className="max-w-5xl mx-auto p-6 sm:p-8 space-y-6">
+            <PageHeader
+                title={student.name || "Student Profile"}
+                description={student.email}
+                breadcrumbs={[
+                    { label: "Dashboard", href: "/dashboard" },
+                    { label: "Analytics Hub", href: "/dashboard/teacher/analytics" },
+                    { label: student.name || "Student" },
+                ]}
+                actions={
+                    <>
+                        <button
+                            onClick={handleExportData}
+                            disabled={exporting}
+                            className="flex items-center gap-1.5 px-4 py-2 bg-card border border-border rounded-xl text-sm font-semibold text-foreground hover:bg-muted transition-colors disabled:opacity-50"
+                            title="Download complete student export (JSON)"
+                        >
+                            <Download className="h-4 w-4 text-emerald-500" />
+                            {exporting ? "Exporting..." : "Export Data"}
+                        </button>
+                        <a
+                            href={`/dashboard/teacher/analytics/student/${id}/report`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-1.5 px-4 py-2 bg-card border border-border rounded-xl text-sm font-semibold text-foreground hover:bg-muted transition-colors"
+                        >
+                            <Printer className="h-4 w-4 text-primary" />
+                            Print Report
+                        </a>
+                    </>
+                }
+            />
 
             {actionError && (
                 <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-xs text-destructive" role="alert">
@@ -1220,5 +1226,6 @@ export default function StudentDetailPage() {
                 </div>
             )}
         </div>
+        </MainLayout>
     );
 }

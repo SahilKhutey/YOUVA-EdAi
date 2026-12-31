@@ -5,9 +5,11 @@ import { useAuth } from "@/context/AuthContext";
 import api from "@/lib/axios";
 import { useRouter, useParams } from "next/navigation";
 import MainLayout from "@/app/components/MainLayout";
+import { PageHeader } from "@/components/ui/page-header";
+import { EmptyState } from "@/components/ui/empty-state";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { aiMentorEnabled } from "@/lib/practice-errors.mjs";
 import {
-  ArrowLeft,
   BookOpen,
   GraduationCap,
   PlayCircle,
@@ -72,16 +74,30 @@ export default function SubjectDetailPage() {
 
   return (
     <MainLayout>
-      <div className="p-6 sm:p-8 max-w-7xl mx-auto">
-        <button
-          onClick={() => router.push("/dashboard/subjects")}
-          className="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-foreground mb-6 transition-colors"
-        >
-          <ArrowLeft className="h-4 w-4" /> Back to Curriculum Subjects
-        </button>
+      <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-8">
+        <PageHeader
+          title={subject?.name || "Subject"}
+          description={
+            subject?.description ||
+            "Master core concepts through interactive sessions and adaptive quizzes."
+          }
+          icon={BookOpen}
+          breadcrumbs={[
+            { label: "Dashboard", href: "/dashboard" },
+            { label: "My Subjects", href: "/dashboard/subjects" },
+            { label: subject?.name || "Loading..." },
+          ]}
+          actions={
+            subject ? (
+              <StatusBadge tone="info">
+                {subject.topics?.length || 0} Topic Module{subject.topics?.length === 1 ? "" : "s"}
+              </StatusBadge>
+            ) : undefined
+          }
+        />
 
         {error && (
-          <div className="mb-6 rounded-2xl bg-destructive/10 p-4 border border-destructive/20 flex items-start gap-3">
+          <div className="rounded-2xl bg-destructive/10 p-4 border border-destructive/20 flex items-start gap-3">
             <AlertCircle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
             <div className="text-sm text-destructive">
               <p className="font-semibold">Error Loading Subject</p>
@@ -97,27 +113,6 @@ export default function SubjectDetailPage() {
           </div>
         ) : !subject ? null : (
           <div>
-            {/* Subject Hero Header */}
-            <div className="bg-card border border-border rounded-2xl p-6 sm:p-8 mb-8 shadow-sm">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-medium mb-3">
-                    <BookOpen className="h-3.5 w-3.5" /> Subject Overview
-                  </div>
-                  <h1 className="text-2xl sm:text-3xl font-bold text-foreground">
-                    {subject.name}
-                  </h1>
-                  <p className="mt-2 text-sm text-muted-foreground max-w-2xl leading-relaxed">
-                    {subject.description || "Master core concepts through interactive sessions and adaptive quizzes."}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 text-xs text-muted-foreground shrink-0 bg-muted/40 px-3.5 py-2 rounded-xl border border-border">
-                  <span className="font-bold text-foreground">{subject.topics?.length || 0}</span>
-                  <span>Topic Modules</span>
-                </div>
-              </div>
-            </div>
-
             {/* Topics Section */}
             <div className="space-y-4">
               <div className="flex items-center justify-between px-1">
@@ -126,13 +121,11 @@ export default function SubjectDetailPage() {
               </div>
 
               {subject.topics.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-border bg-card/50 p-12 text-center">
-                  <BookOpen className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-                  <h3 className="text-base font-semibold text-foreground">No topics yet</h3>
-                  <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
-                    Lessons and practice quizzes for this subject are currently being authored.
-                  </p>
-                </div>
+                <EmptyState
+                  icon={BookOpen}
+                  title="No topics yet"
+                  description="Lessons and practice quizzes for this subject are currently being authored."
+                />
               ) : (
                 <div className="grid gap-3">
                   {subject.topics
