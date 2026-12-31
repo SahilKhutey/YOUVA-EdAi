@@ -13,7 +13,6 @@ import {
   PlayCircle,
   AlertCircle,
   Loader2,
-  CheckCircle2,
 } from "lucide-react";
 
 interface Topic {
@@ -48,24 +47,28 @@ export default function SubjectDetailPage() {
   }, [authLoading, user, router]);
 
   useEffect(() => {
-    if (user && id) {
-      fetchSubjectDetails();
-    }
+    if (!user || !id) return;
+    let cancelled = false;
+    const load = async () => {
+      try {
+        setLoading(true);
+        const response = await api.get(`/subjects/${id}`);
+        if (!cancelled) {
+          setSubject(response.data);
+          setError(null);
+        }
+      } catch (err: unknown) {
+        console.error("Failed to fetch subject details:", err);
+        if (!cancelled) setError("Failed to load subject details. It may not exist.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
   }, [user, id]);
-
-  const fetchSubjectDetails = async () => {
-    try {
-      setLoading(true);
-      const response = await api.get(`/subjects/${id}`);
-      setSubject(response.data);
-      setError(null);
-    } catch (err: any) {
-      console.error("Failed to fetch subject details:", err);
-      setError("Failed to load subject details. It may not exist.");
-    } finally {
-      setLoading(false);
-    }
-  };
 
   return (
     <MainLayout>

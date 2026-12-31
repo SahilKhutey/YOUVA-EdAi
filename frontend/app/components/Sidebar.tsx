@@ -23,6 +23,8 @@ import {
   ShieldCheck,
   Briefcase,
   Users,
+  ClipboardCheck,
+  Library,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
@@ -52,6 +54,8 @@ const studentNavItems = [
 const teacherNavItems = [
   { name: "Analytics Hub", icon: BarChart2, href: "/dashboard/teacher/analytics" },
   { name: "Classes & Roster", icon: Users, href: "/dashboard/teacher/classes" },
+  { name: "Question Bank", icon: Library, href: "/dashboard/teacher/question-bank" },
+  { name: "Pilot Report", icon: ClipboardCheck, href: "/dashboard/teacher/pilot-report" },
   ...(aiOn ? [{ name: "AI Content Studio", icon: Wand2, href: "/dashboard/teacher/content-gen" }] : []),
   { name: "Announcements", icon: Megaphone, href: "/dashboard/teacher/announcements" },
 ];

@@ -1,7 +1,5 @@
 "use client";
 import Link from "next/link";
-import Image from "next/image";
-
 import { motion } from "framer-motion";
 
 export default function HeroSection() {
@@ -27,15 +25,15 @@ export default function HeroSection() {
               className="sm:text-center lg:text-left"
             >
               <h1 className="text-4xl tracking-tight font-extrabold text-foreground sm:text-5xl md:text-6xl">
-                <span className="block xl:inline">Master any subject with</span>{" "}
+                <span className="block xl:inline">Adaptive practice</span>{" "}
                 <span className="block text-primary xl:inline">
-                  AI-powered learning
+                  guided by teachers
                 </span>
               </h1>
               <p className="mt-3 text-base text-muted-foreground sm:mt-5 sm:text-lg sm:max-w-xl sm:mx-auto md:mt-5 md:text-xl lg:mx-0">
-                Youva EdAi adapts to your unique learning style. Get
-                personalized lessons, instant feedback on practice quizzes, and
-                track your mastery in real-time.
+                Practice with teacher-reviewed questions that adjust to your pace.
+                Teachers stay in control with class visibility, consent tracking,
+                and difficulty overrides.
               </p>
               <div className="mt-5 sm:mt-8 sm:flex sm:justify-center lg:justify-start">
                 <div className="rounded-md shadow">
@@ -75,10 +73,10 @@ export default function HeroSection() {
             <div className="relative z-10 text-center">
               <span className="text-8xl filter drop-shadow-xl">🚀</span>
               <h2 className="mt-6 text-2xl font-bold text-gray-800 dark:text-gray-100">
-                AI Learning in Action
+                Reviewed Adaptive Practice
               </h2>
               <p className="mt-2 text-gray-600 dark:text-gray-300">
-                Personalized. Adaptive. Smart.
+                Teacher-reviewed items. Clear explanations. Privacy first.
               </p>
             </div>
           </div>

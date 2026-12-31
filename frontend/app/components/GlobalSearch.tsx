@@ -2,8 +2,27 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { Search, X, LayoutDashboard, BookOpen, BarChart2, Target, Calendar, Trophy, Users, Megaphone, FileText, Settings } from "lucide-react";
+import {
+    Search,
+    X,
+    LayoutDashboard,
+    BookOpen,
+    BarChart2,
+    Target,
+    Calendar,
+    Trophy,
+    Megaphone,
+    FileText,
+    Settings,
+    Users,
+    Clock,
+    AlertCircle,
+    Library,
+    ClipboardCheck,
+    User,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
+import { aiMentorEnabled } from "@/lib/practice-errors.mjs";
 
 interface SearchItem {
     id: string;
@@ -14,20 +33,29 @@ interface SearchItem {
     category: string;
 }
 
+const aiOn = aiMentorEnabled(process.env.NEXT_PUBLIC_ENABLE_AI_MENTOR);
+
 const SEARCH_ITEMS: SearchItem[] = [
     // Dashboard pages
     { id: "dashboard", label: "Dashboard", description: "Your learning overview", href: "/dashboard", icon: LayoutDashboard, category: "Pages" },
-    { id: "learn", label: "Learn", description: "Browse subjects and topics", href: "/dashboard/learn", icon: BookOpen, category: "Pages" },
+    { id: "subjects", label: "My Subjects", description: "Browse subjects and topics", href: "/dashboard/subjects", icon: BookOpen, category: "Pages" },
+    { id: "mock-tests", label: "Mock Tests", description: "Practice quizzes from reviewed items", href: "/dashboard/mock-tests", icon: FileText, category: "Pages" },
+    { id: "sessions", label: "Recent Sessions", description: "Review past practice sessions", href: "/dashboard/sessions", icon: Clock, category: "Pages" },
+    { id: "weak-topics", label: "Weak Topics", description: "Topics needing practice", href: "/dashboard/weak-topics", icon: AlertCircle, category: "Pages" },
     { id: "analytics", label: "Analytics", description: "Your progress and charts", href: "/dashboard/analytics", icon: BarChart2, category: "Pages" },
     { id: "goals", label: "Goals", description: "Weekly XP and study targets", href: "/dashboard/goals", icon: Target, category: "Pages" },
     { id: "schedule", label: "Schedule", description: "Plan your study sessions", href: "/dashboard/schedule", icon: Calendar, category: "Pages" },
-    { id: "leaderboard", label: "Leaderboard", description: "Rank against other students", href: "/dashboard/leaderboard", icon: Trophy, category: "Pages" },
-    { id: "report", label: "Progress Report", description: "Detailed progress report", href: "/dashboard/report", icon: FileText, category: "Pages" },
-    { id: "onboarding", label: "Onboarding Setup", description: "Redo your initial setup", href: "/onboarding", icon: Settings, category: "Pages" },
+    { id: "leaderboard", label: "Leaderboard", description: "Rank among classmates", href: "/dashboard/leaderboard", icon: Trophy, category: "Pages" },
+    ...(aiOn ? [{ id: "report", label: "AI Progress Report", description: "AI-generated progress report", href: "/dashboard/report", icon: FileText, category: "Pages" }] : []),
+    { id: "profile", label: "Profile", description: "Your account and badges", href: "/dashboard/profile", icon: User, category: "Pages" },
+    { id: "settings", label: "Settings", description: "Preferences, consent status, password", href: "/dashboard/settings", icon: Settings, category: "Pages" },
     // Teacher pages
     { id: "t-analytics", label: "Class Analytics", description: "Teacher analytics hub", href: "/dashboard/teacher/analytics", icon: BarChart2, category: "Teacher" },
+    { id: "t-classes", label: "Classes & Roster", description: "Create classes and enroll students", href: "/dashboard/teacher/classes", icon: Users, category: "Teacher" },
+    { id: "t-bank", label: "Question Bank", description: "Manage subjects, topics, and reviewed items", href: "/dashboard/teacher/question-bank", icon: Library, category: "Teacher" },
+    { id: "t-pilot", label: "Pilot Report", description: "Session metrics and flagged items", href: "/dashboard/teacher/pilot-report", icon: ClipboardCheck, category: "Teacher" },
     { id: "t-announce", label: "Announcements", description: "Manage class announcements", href: "/dashboard/teacher/announcements", icon: Megaphone, category: "Teacher" },
-    { id: "t-content", label: "Content Generator", description: "AI-generated content & quizzes", href: "/dashboard/teacher/content-gen", icon: BookOpen, category: "Teacher" },
+    ...(aiOn ? [{ id: "t-content", label: "AI Content Studio", description: "AI-generated drafts", href: "/dashboard/teacher/content-gen", icon: BookOpen, category: "Teacher" }] : []),
 ];
 
 function highlight(text: string, query: string) {
@@ -95,8 +123,6 @@ export default function GlobalSearch() {
         if (e.key === "Enter") { e.preventDefault(); if (flat[selectedIdx]) navigate(flat[selectedIdx].href); }
     };
 
-    useEffect(() => { setSelectedIdx(0); }, [query]);
-
     if (!open) return null;
 
     return (
@@ -111,7 +137,7 @@ export default function GlobalSearch() {
                     <input
                         ref={inputRef}
                         value={query}
-                        onChange={(e) => setQuery(e.target.value)}
+                        onChange={(e) => { setQuery(e.target.value); setSelectedIdx(0); }}
                         onKeyDown={handleKey}
                         placeholder="Search pages, features…"
                         className="flex-1 bg-transparent text-foreground placeholder:text-muted-foreground/50 text-sm outline-none"

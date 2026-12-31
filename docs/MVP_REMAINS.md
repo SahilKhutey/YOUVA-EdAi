@@ -42,8 +42,8 @@
 
 **Decide, then do or consciously skip**
 - [x] **Consent screen, teacher-override screen, and class/enrollment UI.** `/dashboard/teacher/classes` lets teachers/admins create classes and enroll existing `STUDENT` accounts by email. `/dashboard/teacher/analytics/student/[id]` reads/displays `targetDifficulty`, supports setting difficulty for any topic, records/exports/revokes guardian consent, and exposes admin-only irreversible erasure (with `ERASE` confirmation). Not yet walked in a real browser against PostgreSQL.
-- [ ] **Teacher-friendly item authoring.** Items are JSON files. If your teacher won't edit JSON, a spreadsheet-to-JSON step is the likely first need. Watch for it in the dry run. · S–M
-- [ ] **Basic monitoring:** who looks at server logs and errors during sessions, and how a failed session is noticed. Today nothing alerts anyone. · S
+- [x] **Teacher-friendly item authoring & pilot report UI.** `/dashboard/teacher/question-bank` lets teachers create subjects/topics, add individual reviewed questions, bulk-import item-bank JSON files (paste or `.json` upload), and remove unused items. `/dashboard/teacher/pilot-report` surfaces live completion, progress, overrides, and answer-key flags. A spreadsheet-to-JSON step is only needed if teachers prefer Excel/Sheets.
+- [ ] **Basic monitoring:** a public `/health` endpoint (`render.yaml` `healthCheckPath: /api/health`) is now in place; still decide who watches server logs and errors during live sessions and how a failed session is noticed. · S
 - [ ] **Remove or unregister modules the pilot doesn't need** (forum, credentials, scheduler, content generation, and others) to shrink what can go wrong, after checking nothing the pilot uses depends on them (the boot test will tell you). · S–M
 - [ ] **Finish the route review:** about 50 login-only routes that use only the caller's own identity were not read line by line (`docs/ROUTE_REVIEW.md`). Test with two student accounts: can student A touch student B's data by id? · M
 - [x] **Account lockout and the login token in `localStorage`.** Implemented in `AuthService` (5 consecutive failed attempts lock account for 15 minutes).

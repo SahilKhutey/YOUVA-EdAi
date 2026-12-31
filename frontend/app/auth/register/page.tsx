@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import Link from "next/link";
 import { Sparkles } from "lucide-react";
@@ -13,10 +13,7 @@ export default function RegisterPage() {
   const [gradeLevel, setGradeLevel] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [isMounted, setIsMounted] = useState(false);
   const showDemos = demoLoginsEnabled(process.env.NEXT_PUBLIC_SHOW_DEMO_LOGINS);
-
-  useEffect(() => setIsMounted(true), []);
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -28,10 +25,11 @@ export default function RegisterPage() {
     setLoading(true);
     try {
       await register(email, password, name, gradeLevel);
-    } catch (err: any) {
-      const status = err?.response?.status;
-      const serverMsg = err?.response?.data?.message;
-      if (!err?.response) {
+    } catch (err: unknown) {
+      const response = (err as { response?: { status?: number; data?: { message?: string | string[] } } })?.response;
+      const status = response?.status;
+      const serverMsg = response?.data?.message;
+      if (!response) {
         setError("Cannot reach the server. Please check your connection and try again.");
       } else if (status === 429) {
         setError("Too many registration attempts. Please wait a minute and try again.");
@@ -44,8 +42,6 @@ export default function RegisterPage() {
       setLoading(false);
     }
   };
-
-  if (!isMounted) return null;
 
   return (
     <div className="min-h-screen w-full flex bg-white font-sans text-slate-900">

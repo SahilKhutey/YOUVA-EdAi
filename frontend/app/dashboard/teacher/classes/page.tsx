@@ -15,6 +15,8 @@ import {
   CheckCircle2,
   ChevronRight,
   BookOpen,
+  Trash2,
+  UserMinus,
 } from "lucide-react";
 
 interface EnrolledStudent {
@@ -29,6 +31,12 @@ interface TeacherClass {
   subject: string;
   gradeLevel: string | null;
   enrollments: { student: EnrolledStudent }[];
+}
+
+function getApiErr(err: unknown, fallback: string): string {
+  const msg = (err as { response?: { data?: { message?: string | string[] } } })?.response?.data?.message;
+  if (Array.isArray(msg)) return msg.join(" ");
+  return msg || fallback;
 }
 
 export default function TeacherClassesPage() {
@@ -56,8 +64,8 @@ export default function TeacherClassesPage() {
       setError(null);
       const res = await api.get("/teacher/classes");
       setClasses(res.data || []);
-    } catch (err: any) {
-      setError(err?.response?.data?.message || "Failed to load classes.");
+    } catch (err: unknown) {
+      setError(getApiErr(err, "Failed to load classes."));
     } finally {
       setLoading(false);
     }
@@ -90,11 +98,10 @@ export default function TeacherClassesPage() {
       setGradeLevel("");
       setCreateMessage({ type: "ok", text: "Class created." });
       await fetchClasses();
-    } catch (err: any) {
-      const msg = err?.response?.data?.message;
+    } catch (err: unknown) {
       setCreateMessage({
         type: "err",
-        text: Array.isArray(msg) ? msg.join(" ") : msg || "Failed to create class.",
+        text: getApiErr(err, "Failed to create class."),
       });
     } finally {
       setCreating(false);
@@ -126,18 +133,51 @@ export default function TeacherClassesPage() {
         },
       }));
       await fetchClasses();
-    } catch (err: any) {
-      const msg = err?.response?.data?.message;
+    } catch (err: unknown) {
       setEnrollStatus((p) => ({
         ...p,
         [classId]: {
           busy: false,
           type: "err",
-          text: Array.isArray(msg)
-            ? msg.join(" ")
-            : msg || "Could not enroll students. Confirm each email belongs to an existing student account.",
+          text: getApiErr(
+            err,
+            "Could not enroll students. Confirm each email belongs to an existing student account.",
+          ),
         },
       }));
+    }
+  };
+
+  const handleRemoveStudent = async (classId: string, studentId: string, studentName: string) => {
+    if (!window.confirm(`Remove ${studentName} from this class?`)) return;
+    setEnrollStatus((p) => ({ ...p, [classId]: { busy: true } }));
+    try {
+      await api.delete(`/teacher/classes/${classId}/students/${studentId}`);
+      setEnrollStatus((p) => ({
+        ...p,
+        [classId]: { busy: false, type: "ok", text: `Removed ${studentName} from class.` },
+      }));
+      await fetchClasses();
+    } catch (err: unknown) {
+      setEnrollStatus((p) => ({
+        ...p,
+        [classId]: {
+          busy: false,
+          type: "err",
+          text: getApiErr(err, "Failed to remove student."),
+        },
+      }));
+    }
+  };
+
+  const handleDeleteClass = async (classId: string, name: string) => {
+    if (!window.confirm(`Delete class "${name}"? Student accounts and quiz history are kept.`)) return;
+    setError(null);
+    try {
+      await api.delete(`/teacher/classes/${classId}`);
+      await fetchClasses();
+    } catch (err: unknown) {
+      setError(getApiErr(err, "Failed to delete class."));
     }
   };
 
@@ -297,6 +337,14 @@ export default function TeacherClassesPage() {
                             {cls.enrollments.length} student{cls.enrollments.length === 1 ? "" : "s"}
                           </p>
                         </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteClass(cls.id, cls.name)}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-destructive/30 text-xs font-medium text-destructive hover:bg-destructive/10 transition-colors"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Delete Class
+                        </button>
                       </div>
 
                       <div className="p-6 space-y-5">
@@ -362,13 +410,26 @@ export default function TeacherClassesPage() {
                                     {student.email}
                                   </p>
                                 </div>
-                                <Link
-                                  href={`/dashboard/teacher/analytics/student/${student.id}`}
-                                  className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline shrink-0"
-                                >
-                                  Manage Student
-                                  <ChevronRight className="h-3.5 w-3.5" />
-                                </Link>
+                                <div className="flex items-center gap-3 shrink-0">
+                                  <Link
+                                    href={`/dashboard/teacher/analytics/student/${student.id}`}
+                                    className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                                  >
+                                    Manage Student
+                                    <ChevronRight className="h-3.5 w-3.5" />
+                                  </Link>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleRemoveStudent(cls.id, student.id, student.name || student.email)
+                                    }
+                                    className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-destructive transition-colors"
+                                    title="Remove student from class"
+                                  >
+                                    <UserMinus className="h-3.5 w-3.5" />
+                                    Remove
+                                  </button>
+                                </div>
                               </div>
                             ))}
                           </div>

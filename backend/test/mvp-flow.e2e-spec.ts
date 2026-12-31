@@ -156,6 +156,12 @@ function createInMemoryPrisma() {
       }
       if (relations.mistakeLogs) out.mistakeLogs = [];
       if (relations.badges) out.badges = [];
+      if (relations.studentInterventions) {
+        out.studentInterventions = state.teacherInterventions.filter((i) => i.studentId === row.id);
+      }
+      if (relations.subject) {
+        out.subject = state.subjects.find((s) => s.id === row.subjectId) ?? null;
+      }
       if (relations.stats) out.stats = state.userStats.find((st) => st.userId === row.id) ?? null;
       return out;
     },
@@ -216,6 +222,12 @@ function createInMemoryPrisma() {
         if (matchesWhere(arr[i], where)) arr.splice(i, 1);
       }
       return { count: before - arr.length };
+    },
+    delete: async ({ where }: any) => {
+      const idx = arr.findIndex((r) => matchesWhere(r, where));
+      if (idx < 0) throw new Error(`Record not found in ${prefix}`);
+      const [removed] = arr.splice(idx, 1);
+      return removed;
     },
     count: async ({ where }: any = {}) => arr.filter((r) => matchesWhere(r, where)).length,
   });
@@ -382,6 +394,12 @@ describe('MVP launch flow (e2e HTTP)', () => {
   it('runs the full student, teacher, consent, override, export, revoke, and erase flow', async () => {
     const http = app.getHttpServer();
 
+    // 0. Healthcheck is public and exposes no secrets.
+    const health = await request(http).get('/health').expect(200);
+    expect(health.body.status).toBe('ok');
+    expect(health.body.questionSource).toBe('BANK');
+    expect(health.body.aiFeaturesEnabled).toBe(false);
+
     // 1. Public registration always creates a STUDENT and strips password hash.
     const reg = await request(http)
       .post('/auth/register')
@@ -429,7 +447,13 @@ describe('MVP launch flow (e2e HTTP)', () => {
     const aLogin = await request(http).post('/auth/login').send({ email: adminEmail, password: staffPassword }).expect(201);
     adminToken = aLogin.body.access_token;
 
-    // 6. Student cannot start practice without active consent.
+    // 6. Student sees inactive consent status and cannot start practice without active consent.
+    const myConsentBefore = await request(http)
+      .get('/consent/me')
+      .set('Authorization', `Bearer ${studentToken}`)
+      .expect(200);
+    expect(myConsentBefore.body.active).toBe(false);
+
     await request(http)
       .post('/practice/generate')
       .set('Authorization', `Bearer ${studentToken}`)
@@ -563,5 +587,17 @@ describe('MVP launch flow (e2e HTTP)', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
     expect(consentAfter.body[0].erasedAt).toBeTruthy();
+
+    // 16. Teacher pilot report and class delete succeed cleanly.
+    const report = await request(http)
+      .get(`/teacher-analytics/pilot-report/${topicId}`)
+      .set('Authorization', `Bearer ${teacherToken}`)
+      .expect(200);
+    expect(report.body.topic.id).toBe(topicId);
+
+    await request(http)
+      .delete(`/teacher/classes/${classId}`)
+      .set('Authorization', `Bearer ${teacherToken}`)
+      .expect(200);
   });
 });

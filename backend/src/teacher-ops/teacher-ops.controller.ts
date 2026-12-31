@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Put,
+  Delete,
   Body,
   Param,
   Req,
@@ -216,6 +217,34 @@ export class TeacherOpsController {
     );
 
     return Promise.all(enrollmentPromises);
+  }
+
+  /**
+   * Remove a student from an instructional class
+   */
+  @Delete('classes/:id/students/:studentId')
+  @HttpCode(HttpStatus.OK)
+  async removeStudentFromClass(
+    @Req() req: any,
+    @Param('id') classId: string,
+    @Param('studentId') studentId: string,
+  ) {
+    await this.scopeAuth.assertTeacherClassScope(req.user.id, classId);
+    const deleted = await this.prisma.teacherClassEnrollment.deleteMany({
+      where: { classId, studentId },
+    });
+    return { removed: deleted.count };
+  }
+
+  /**
+   * Delete an instructional class (enrollments cascade-delete)
+   */
+  @Delete('classes/:id')
+  @HttpCode(HttpStatus.OK)
+  async deleteClass(@Req() req: any, @Param('id') classId: string) {
+    await this.scopeAuth.assertTeacherClassScope(req.user.id, classId);
+    await this.prisma.teacherClass.delete({ where: { id: classId } });
+    return { deleted: true, id: classId };
   }
 
   /**

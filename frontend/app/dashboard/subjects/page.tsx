@@ -28,24 +28,28 @@ export default function SubjectsPage() {
   }, [authLoading, user, router]);
 
   useEffect(() => {
-    if (user) {
-      fetchSubjects();
-    }
+    if (!user) return;
+    let cancelled = false;
+    const load = async () => {
+      try {
+        setLoading(true);
+        const response = await api.get("/subjects");
+        if (!cancelled) {
+          setSubjects(response.data);
+          setError(null);
+        }
+      } catch (err: unknown) {
+        console.error("Failed to fetch subjects:", err);
+        if (!cancelled) setError("Failed to load subjects. Please try again later.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
   }, [user]);
-
-  const fetchSubjects = async () => {
-    try {
-      setLoading(true);
-      const response = await api.get("/subjects");
-      setSubjects(response.data);
-      setError(null);
-    } catch (err: any) {
-      console.error("Failed to fetch subjects:", err);
-      setError("Failed to load subjects. Please try again later.");
-    } finally {
-      setLoading(false);
-    }
-  };
 
   return (
     <MainLayout>

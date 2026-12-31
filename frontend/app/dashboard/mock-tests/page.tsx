@@ -30,7 +30,7 @@ export default function MockTestsPage() {
         setLoading(true);
         const res = await api.get("/practice/tests");
         setTests(res.data || []);
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error("Failed to load mock tests:", err);
         setError("Unable to load mock tests at this time.");
       } finally {

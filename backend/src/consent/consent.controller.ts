@@ -12,6 +12,11 @@ import { EraseDto, RecordConsentDto } from './dto/consent.dto';
 export class ConsentController {
   constructor(private readonly consent: ConsentService, private readonly scope: ScopeAuthorizationService) {}
 
+  @Get('me')
+  async myStatus(@Req() req: any) {
+    return this.consent.getMyConsentStatus(req.user.id);
+  }
+
   @Post()
   @Roles(Role.TEACHER, Role.ADMIN)
   async record(@Req() req: any, @Body() dto: RecordConsentDto) {

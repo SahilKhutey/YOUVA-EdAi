@@ -84,4 +84,18 @@ describe('TeacherOpsController enrollStudents', () => {
       denied.ctrl.enrollStudents({ user: { id: 't2', role: 'TEACHER' } }, 'c1', { studentIds: ['s1'] }),
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
+
+  it('removes a student and deletes a class only within teacher class scope', async () => {
+    const { ctrl, prisma } = setup([]);
+    prisma.teacherClassEnrollment.deleteMany = jest.fn(async () => ({ count: 1 }));
+    prisma.teacherClass = { delete: jest.fn(async () => ({ id: 'c1' })) };
+
+    expect(await ctrl.removeStudentFromClass({ user: { id: 't1', role: 'TEACHER' } }, 'c1', 's1')).toEqual({ removed: 1 });
+    expect(await ctrl.deleteClass({ user: { id: 't1', role: 'TEACHER' } }, 'c1')).toEqual({ deleted: true, id: 'c1' });
+
+    const denied = setup([], false);
+    await expect(
+      denied.ctrl.deleteClass({ user: { id: 't2', role: 'TEACHER' } }, 'c1'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
 });

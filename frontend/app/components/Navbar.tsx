@@ -2,7 +2,6 @@
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import { useState } from "react";
-import { cn } from "@/lib/utils";
 import { Menu, X, Search } from "lucide-react";
 import NotificationBell from "./NotificationBell";
 import ThemeToggle from "./ThemeToggle";
@@ -10,6 +9,9 @@ import ThemeToggle from "./ThemeToggle";
 export default function Navbar() {
   const { user, logout } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
+  const isStaff = user?.role === "TEACHER" || user?.role === "ADMIN";
+  const openSearch = () =>
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true, bubbles: true }));
 
   return (
     <nav className="bg-white border-b border-border h-[64px] flex items-center w-full z-50 relative">
@@ -26,17 +28,19 @@ export default function Navbar() {
           </Link>
         </div>
 
-        {/* Center Search (Google Style Pill to Clay Pill) */}
+        {/* Center Search Trigger */}
         {user && (
           <div className="hidden md:flex flex-1 max-w-[720px] px-8">
-            <div className="w-full flex items-center bg-[#F0F4F8] dark:bg-[#303134] rounded-full px-4 py-2 clay-input transition-all">
-              <Search className="h-5 w-5 text-muted-foreground mr-3" />
-              <input
-                type="text"
-                placeholder="Search EdAi or type a command (⌘K)"
-                className="bg-transparent border-none outline-none w-full text-foreground placeholder-muted-foreground text-base focus:outline-none"
-              />
-            </div>
+            <button
+              type="button"
+              onClick={openSearch}
+              className="w-full flex items-center bg-[#F0F4F8] dark:bg-[#303134] rounded-full px-4 py-2 clay-input transition-all text-left"
+            >
+              <Search className="h-5 w-5 text-muted-foreground mr-3 shrink-0" />
+              <span className="text-muted-foreground text-sm flex-1 truncate">
+                Search pages or commands (⌘K)
+              </span>
+            </button>
           </div>
         )}
 
@@ -66,9 +70,13 @@ export default function Navbar() {
               >
                 Logout
               </button>
-              <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-sm">
-                {user.email?.[0].toUpperCase()}
-              </div>
+              <Link
+                href="/dashboard/profile"
+                title="View Profile"
+                className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-sm hover:bg-primary/20 transition-colors"
+              >
+                {(user.name || user.email)?.[0]?.toUpperCase() || "U"}
+              </Link>
             </>
           ) : (
             <>
@@ -127,45 +135,49 @@ export default function Navbar() {
               <div className="px-4 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 Menu
               </div>
-              <Link
-                href="/dashboard"
-                className="text-base font-medium text-foreground px-4 py-2 rounded-lg hover:bg-muted"
-              >
+              <Link onClick={() => setIsOpen(false)} href="/dashboard" className="text-base font-medium text-foreground px-4 py-2 rounded-lg hover:bg-muted">
                 Dashboard Overview
               </Link>
-              <Link
-                href="/dashboard/subjects"
-                className="text-base font-medium text-foreground px-4 py-2 rounded-lg hover:bg-muted"
-              >
+              <Link onClick={() => setIsOpen(false)} href="/dashboard/subjects" className="text-base font-medium text-foreground px-4 py-2 rounded-lg hover:bg-muted">
                 My Subjects
               </Link>
-              <Link
-                href="/dashboard/sessions"
-                className="text-base font-medium text-foreground px-4 py-2 rounded-lg hover:bg-muted"
-              >
+              <Link onClick={() => setIsOpen(false)} href="/dashboard/sessions" className="text-base font-medium text-foreground px-4 py-2 rounded-lg hover:bg-muted">
                 Recent Sessions
               </Link>
-              <Link
-                href="/dashboard/weak-topics"
-                className="text-base font-medium text-foreground px-4 py-2 rounded-lg hover:bg-muted"
-              >
+              <Link onClick={() => setIsOpen(false)} href="/dashboard/weak-topics" className="text-base font-medium text-foreground px-4 py-2 rounded-lg hover:bg-muted">
                 Weak Topics
               </Link>
-              <Link
-                href="/dashboard/mock-tests"
-                className="text-base font-medium text-foreground px-4 py-2 rounded-lg hover:bg-muted"
-              >
+              <Link onClick={() => setIsOpen(false)} href="/dashboard/mock-tests" className="text-base font-medium text-foreground px-4 py-2 rounded-lg hover:bg-muted">
                 Mock Tests
               </Link>
-              <Link
-                href="/dashboard/settings"
-                className="text-base font-medium text-foreground px-4 py-2 rounded-lg hover:bg-muted"
-              >
+              {isStaff && (
+                <>
+                  <div className="px-4 pt-3 pb-1 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    Teacher Tools
+                  </div>
+                  <Link onClick={() => setIsOpen(false)} href="/dashboard/teacher/analytics" className="text-base font-medium text-foreground px-4 py-2 rounded-lg hover:bg-muted">
+                    Analytics Hub
+                  </Link>
+                  <Link onClick={() => setIsOpen(false)} href="/dashboard/teacher/classes" className="text-base font-medium text-foreground px-4 py-2 rounded-lg hover:bg-muted">
+                    Classes &amp; Roster
+                  </Link>
+                  <Link onClick={() => setIsOpen(false)} href="/dashboard/teacher/question-bank" className="text-base font-medium text-foreground px-4 py-2 rounded-lg hover:bg-muted">
+                    Question Bank
+                  </Link>
+                  <Link onClick={() => setIsOpen(false)} href="/dashboard/teacher/pilot-report" className="text-base font-medium text-foreground px-4 py-2 rounded-lg hover:bg-muted">
+                    Pilot Report
+                  </Link>
+                </>
+              )}
+              <Link onClick={() => setIsOpen(false)} href="/dashboard/profile" className="text-base font-medium text-foreground px-4 py-2 rounded-lg hover:bg-muted">
+                Profile
+              </Link>
+              <Link onClick={() => setIsOpen(false)} href="/dashboard/settings" className="text-base font-medium text-foreground px-4 py-2 rounded-lg hover:bg-muted">
                 Settings
               </Link>
               <div className="h-px bg-border my-1" />
               <button
-                onClick={logout}
+                onClick={() => { setIsOpen(false); logout(); }}
                 className="text-base font-medium text-left text-destructive px-4 py-2 rounded-lg hover:bg-muted"
               >
                 Logout

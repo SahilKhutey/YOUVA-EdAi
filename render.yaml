@@ -29,6 +29,7 @@ services:
     # silently dropping it. Once real student data exists, move to migrations (see MVP_SCOPE.md).
     buildCommand: npm install --include=dev && npx prisma generate && npx prisma db push && npm run build
     startCommand: npm run start:prod
+    healthCheckPath: /api/health
     envVars:
       - key: DATABASE_URL
         fromDatabase:

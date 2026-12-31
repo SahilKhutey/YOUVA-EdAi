@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import api from "@/lib/axios";
 import { useRouter, useParams } from "next/navigation";
@@ -14,7 +14,6 @@ import {
   LayoutDashboard,
   CheckCircle2,
   XCircle,
-  ArrowLeft,
 } from "lucide-react";
 
 interface Question {
@@ -58,19 +57,7 @@ export default function PracticePage() {
   const aiOn = aiMentorEnabled(process.env.NEXT_PUBLIC_ENABLE_AI_MENTOR);
   const gridCols = aiOn ? "lg:grid-cols-2" : "lg:grid-cols-1";
 
-  useEffect(() => {
-    if (!authLoading && !user) {
-      router.push("/auth/login");
-    }
-  }, [authLoading, user, router]);
-
-  useEffect(() => {
-    if (user && topicId) {
-      generateQuiz();
-    }
-  }, [user, topicId]);
-
-  const generateQuiz = async () => {
+  const generateQuiz = useCallback(async () => {
     try {
       setLoading(true);
       setLoadError(null);
@@ -81,13 +68,48 @@ export default function PracticePage() {
       const response = await api.post("/practice/generate", { topicId });
       setSessionId(response.data.sessionId);
       setQuestions(response.data.questions);
-    } catch (err) {
+    } catch (err: unknown) {
       console.error("Failed to generate quiz:", err);
-      setLoadError(practiceLoadMessage((err as any)?.response?.status));
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      setLoadError(practiceLoadMessage(status));
     } finally {
       setLoading(false);
     }
-  };
+  }, [topicId]);
+
+  useEffect(() => {
+    if (!authLoading && !user) {
+      router.push("/auth/login");
+    }
+  }, [authLoading, user, router]);
+
+  useEffect(() => {
+    if (!user || !topicId) return;
+    let cancelled = false;
+    api
+      .post("/practice/generate", { topicId })
+      .then((response) => {
+        if (cancelled) return;
+        setLoadError(null);
+        setSubmitError(null);
+        setSubmitStatus(null);
+        setResults(null);
+        setAnswers({});
+        setSessionId(response.data.sessionId);
+        setQuestions(response.data.questions);
+      })
+      .catch((err: unknown) => {
+        console.error("Failed to generate quiz:", err);
+        const status = (err as { response?: { status?: number } })?.response?.status;
+        if (!cancelled) setLoadError(practiceLoadMessage(status));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, topicId]);
 
   const handleOptionSelect = (questionId: string, option: string) => {
     setSubmitError(null);
@@ -123,9 +145,9 @@ export default function PracticePage() {
         answers: formattedAnswers,
       });
       setResults(response.data);
-    } catch (err) {
+    } catch (err: unknown) {
       console.error("Failed to submit quiz:", err);
-      const status = (err as any)?.response?.status;
+      const status = (err as { response?: { status?: number } })?.response?.status;
       setSubmitStatus(status ?? null);
       setSubmitError(practiceSubmitMessage(status));
     } finally {

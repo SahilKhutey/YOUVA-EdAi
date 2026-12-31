@@ -62,6 +62,14 @@ interface SubjectOption {
     topics: { id: string; title: string }[];
 }
 
+interface OverrideLog {
+    id: string;
+    overrideDetails: string | null;
+    feedback: string | null;
+    createdAt: string;
+    teacher: { name: string | null } | null;
+}
+
 interface StudentDetail {
     id: string;
     name: string;
@@ -84,6 +92,7 @@ interface StudentDetail {
     }[];
     practiceSessions: PracticeSession[];
     mistakeLogs: MistakeLog[];
+    studentInterventions?: OverrideLog[];
 }
 
 function MasteryBar({ value }: { value: number }) {
@@ -111,7 +120,7 @@ export default function StudentDetailPage() {
     const router = useRouter();
     const [student, setStudent] = useState<StudentDetail | null>(null);
     const [loading, setLoading] = useState(true);
-    const [activeTab, setActiveTab] = useState<"mastery" | "sessions" | "mistakes">("mastery");
+    const [activeTab, setActiveTab] = useState<"mastery" | "sessions" | "mistakes" | "overrides">("mastery");
     const [exporting, setExporting] = useState(false);
     const [actionError, setActionError] = useState<string | null>(null);
     const [actionNotice, setActionNotice] = useState<string | null>(null);
@@ -190,8 +199,27 @@ export default function StudentDetailPage() {
     }, [id]);
 
     useEffect(() => {
-        if (user && id) fetchStudent();
-    }, [user, id, fetchStudent]);
+        if (!user || !id) return;
+        let cancelled = false;
+        Promise.allSettled([
+            api.get(`/teacher-analytics/student/${id}`),
+            api.get(`/consent/student/${id}`),
+            api.get("/subjects"),
+        ])
+            .then(([studentRes, consentRes, subjectsRes]) => {
+                if (cancelled) return;
+                if (studentRes.status === "fulfilled") setStudent(studentRes.value.data);
+                if (consentRes.status === "fulfilled") setConsentList(consentRes.value.data || []);
+                if (subjectsRes.status === "fulfilled") setSubjects(subjectsRes.value.data || []);
+            })
+            .catch((e) => console.error(e))
+            .finally(() => {
+                if (!cancelled) setLoading(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [user, id]);
 
     const handleExportData = async () => {
         if (!student) return;
@@ -208,8 +236,9 @@ export default function StudentDetailPage() {
             a.click();
             URL.revokeObjectURL(url);
             setActionNotice("Student data exported.");
-        } catch (err: any) {
-            setActionError(err?.response?.data?.message || "Failed to export student data.");
+        } catch (err: unknown) {
+            const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+            setActionError(msg || "Failed to export student data.");
         } finally {
             setExporting(false);
         }
@@ -223,11 +252,12 @@ export default function StudentDetailPage() {
             setRevokeModal({ isOpen: false, isSubmitting: false, error: null });
             setActionNotice("Guardian consent revoked. The student can no longer start new practice quizzes.");
             await fetchStudent();
-        } catch (err: any) {
+        } catch (err: unknown) {
+            const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
             setRevokeModal((p) => ({
                 ...p,
                 isSubmitting: false,
-                error: err?.response?.data?.message || "Failed to revoke consent.",
+                error: msg || "Failed to revoke consent.",
             }));
         }
     };
@@ -242,8 +272,8 @@ export default function StudentDetailPage() {
             setEraseModal({ isOpen: false, confirmText: "", isSubmitting: false, error: null, blockingTables: [] });
             setActionNotice("Student practice data erased and account anonymised. Consent record retained as proof.");
             await fetchStudent();
-        } catch (err: any) {
-            const data = err?.response?.data;
+        } catch (err: unknown) {
+            const data = (err as { response?: { data?: { message?: string; tables?: { model: string; rows: number }[] } } })?.response?.data;
             setEraseModal((p) => ({
                 ...p,
                 isSubmitting: false,
@@ -264,11 +294,12 @@ export default function StudentDetailPage() {
             });
             setOverrideModal((prev) => ({ ...prev, isOpen: false, isSubmitting: false }));
             await fetchStudent();
-        } catch (err: any) {
+        } catch (err: unknown) {
+            const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
             setOverrideModal((prev) => ({
                 ...prev,
                 isSubmitting: false,
-                error: err?.response?.data?.message || "Failed to set target difficulty",
+                error: msg || "Failed to set target difficulty",
             }));
         }
     };
@@ -288,11 +319,12 @@ export default function StudentDetailPage() {
             });
             setConsentModal((prev) => ({ ...prev, isOpen: false, isSubmitting: false }));
             await fetchStudent();
-        } catch (err: any) {
+        } catch (err: unknown) {
+            const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
             setConsentModal((prev) => ({
                 ...prev,
                 isSubmitting: false,
-                error: err?.response?.data?.message || "Failed to record consent",
+                error: msg || "Failed to record consent",
             }));
         }
     };
@@ -545,8 +577,8 @@ export default function StudentDetailPage() {
             </div>
 
             {/* Tab bar */}
-            <div className="flex gap-1 bg-muted/50 rounded-xl p-1 w-fit">
-                {(["mastery", "sessions", "mistakes"] as const).map((tab) => (
+            <div className="flex flex-wrap gap-1 bg-muted/50 rounded-xl p-1 w-fit">
+                {(["mastery", "sessions", "mistakes", "overrides"] as const).map((tab) => (
                     <button
                         key={tab}
                         onClick={() => setActiveTab(tab)}
@@ -559,7 +591,9 @@ export default function StudentDetailPage() {
                             ? "Topic Mastery"
                             : tab === "sessions"
                                 ? "Recent Scores"
-                                : "Mistake Log"}
+                                : tab === "mistakes"
+                                    ? "Mistake Log"
+                                    : "Overrides"}
                     </button>
                 ))}
             </div>
@@ -734,6 +768,41 @@ export default function StudentDetailPage() {
                             </span>
                         </div>
                     ))}
+                </div>
+            )}
+
+            {/* Tab: Difficulty Overrides */}
+            {activeTab === "overrides" && (
+                <div className="bg-card rounded-2xl border border-border divide-y divide-border overflow-hidden">
+                    {(!student.studentInterventions || student.studentInterventions.length === 0) ? (
+                        <div className="py-10 text-center text-muted-foreground text-sm">
+                            No difficulty overrides recorded yet.
+                        </div>
+                    ) : (
+                        student.studentInterventions.map((ov) => {
+                            let details: { previous?: number; forced?: number } = {};
+                            try {
+                                if (ov.overrideDetails) details = JSON.parse(ov.overrideDetails);
+                            } catch { }
+                            return (
+                                <div key={ov.id} className="px-5 py-4 space-y-1">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <p className="text-sm font-semibold text-foreground">
+                                            Target Difficulty:{" "}
+                                            {details.previous !== undefined ? `${Math.round(details.previous * 100)}%` : "—"} →{" "}
+                                            {details.forced !== undefined ? `${Math.round(details.forced * 100)}%` : "—"}
+                                        </p>
+                                        <span className="text-xs text-muted-foreground">
+                                            {new Date(ov.createdAt).toLocaleString()} · {ov.teacher?.name || "Teacher"}
+                                        </span>
+                                    </div>
+                                    {ov.feedback && (
+                                        <p className="text-xs text-muted-foreground">Reason: {ov.feedback}</p>
+                                    )}
+                                </div>
+                            );
+                        })
+                    )}
                 </div>
             )}
 
@@ -935,7 +1004,7 @@ export default function StudentDetailPage() {
                                         onChange={(e) =>
                                             setConsentModal((p) => ({
                                                 ...p,
-                                                guardianRelation: e.target.value as any,
+                                                guardianRelation: e.target.value as "mother" | "father" | "legal guardian",
                                             }))
                                         }
                                         className="w-full px-3 py-2 text-xs bg-muted/40 border border-border rounded-xl text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"

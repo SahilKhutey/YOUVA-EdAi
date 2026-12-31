@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/context/AuthContext";
 import api from "@/lib/axios";
 import Link from "next/link";
@@ -158,28 +158,30 @@ export default function TeacherAnalyticsPage() {
     const [sortKey, setSortKey] = useState<SortKey>("avgMastery");
     const [sortAsc, setSortAsc] = useState(false);
 
-    const fetchAll = useCallback(async () => {
-        try {
-            const [cohortRes, studentsRes, contentRes, worksheetRes] = await Promise.all([
-                api.get("/teacher-analytics/cohort"),
-                api.get("/teacher-analytics/students"),
-                api.get("/teacher-analytics/content-performance"),
-                api.get("/teacher-analytics/worksheet-performance")
-            ]);
-            setCohort(cohortRes.data);
-            setStudents(studentsRes.data);
-            setContent(contentRes.data);
-            setWorksheets(worksheetRes.data);
-        } catch (e) {
-            console.error(e);
-        } finally {
-            setLoading(false);
-        }
-    }, []);
-
     useEffect(() => {
-        if (user) fetchAll();
-    }, [user, fetchAll]);
+        if (!user) return;
+        let cancelled = false;
+        Promise.all([
+            api.get("/teacher-analytics/cohort"),
+            api.get("/teacher-analytics/students"),
+            api.get("/teacher-analytics/content-performance"),
+            api.get("/teacher-analytics/worksheet-performance"),
+        ])
+            .then(([cohortRes, studentsRes, contentRes, worksheetRes]) => {
+                if (cancelled) return;
+                setCohort(cohortRes.data);
+                setStudents(studentsRes.data);
+                setContent(contentRes.data);
+                setWorksheets(worksheetRes.data);
+            })
+            .catch((e) => console.error(e))
+            .finally(() => {
+                if (!cancelled) setLoading(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [user]);
 
     const toggleSort = (key: SortKey) => {
         if (sortKey === key) setSortAsc((a) => !a);
@@ -244,17 +246,31 @@ export default function TeacherAnalyticsPage() {
                         </p>
                     </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <Link
                         href="/dashboard/teacher/classes"
-                        className="flex items-center gap-2 px-4 py-2.5 bg-card border border-border rounded-xl text-sm font-semibold text-foreground hover:bg-muted transition-colors"
+                        className="flex items-center gap-2 px-3.5 py-2.5 bg-card border border-border rounded-xl text-sm font-semibold text-foreground hover:bg-muted transition-colors"
                     >
                         <Users className="h-4 w-4 text-primary" />
-                        Manage Classes
+                        Classes
+                    </Link>
+                    <Link
+                        href="/dashboard/teacher/question-bank"
+                        className="flex items-center gap-2 px-3.5 py-2.5 bg-card border border-border rounded-xl text-sm font-semibold text-foreground hover:bg-muted transition-colors"
+                    >
+                        <BookOpen className="h-4 w-4 text-primary" />
+                        Question Bank
+                    </Link>
+                    <Link
+                        href="/dashboard/teacher/pilot-report"
+                        className="flex items-center gap-2 px-3.5 py-2.5 bg-card border border-border rounded-xl text-sm font-semibold text-foreground hover:bg-muted transition-colors"
+                    >
+                        <Award className="h-4 w-4 text-primary" />
+                        Pilot Report
                     </Link>
                     <button
                         onClick={handleExportCsv}
-                        className="flex items-center gap-2 px-4 py-2.5 bg-card border border-border rounded-xl text-sm font-semibold text-foreground hover:bg-muted transition-colors"
+                        className="flex items-center gap-2 px-3.5 py-2.5 bg-card border border-border rounded-xl text-sm font-semibold text-foreground hover:bg-muted transition-colors"
                     >
                         <Download className="h-4 w-4 text-primary" />
                         Export CSV

@@ -242,6 +242,7 @@ export class AnalyticsService {
       const durationSeconds = s.endTime ? (s.endTime.getTime() - s.startTime.getTime()) / 1000 : 0;
       return {
         id: s.id,
+        topicId: s.topic.id,
         topicTitle: s.topic.title,
         subjectName: s.topic.subject.name,
         score: s.score ?? 0,

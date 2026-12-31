@@ -18,6 +18,7 @@ interface AuthContextType {
     user: User | null;
     login: (email: string, pass: string) => Promise<void>;
     register: (email: string, pass: string, name?: string, gradeLevel?: string) => Promise<void>;
+    refreshUser: () => Promise<void>;
     logout: () => void;
     isLoading: boolean;
 }
@@ -71,6 +72,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         router.push('/dashboard');
     };
 
+    const refreshUser = async () => {
+        const res = await api.get('/users/me');
+        setUser(res.data);
+    };
+
     const logout = () => {
         localStorage.removeItem('token');
         setUser(null);
@@ -78,7 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
 
     return (
-        <AuthContext.Provider value={{ user, login, register, logout, isLoading }}>
+        <AuthContext.Provider value={{ user, login, register, refreshUser, logout, isLoading }}>
             {children}
         </AuthContext.Provider>
     );

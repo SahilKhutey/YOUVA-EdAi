@@ -12,6 +12,7 @@ import { collectRoutes } from './route-inventory';
  */
 const PUBLIC_ROUTES = [
   'GET /',                              // hello/health
+  'GET /health',                        // readiness/healthcheck (no secrets or user data)
   'POST /auth/login',                   // credentials are the authentication
   'POST /auth/register',                // creates STUDENT accounts only, rate limited
   'GET /global-verification/:hash',     // public credential lookup by hash (reviewed: returns skill and an anonymous hash)
@@ -51,6 +52,10 @@ describe('route coverage', () => {
       ['POST', '/classroom/session/start'], ['POST', '/classroom/lesson-plan/generate'], ['PUT', '/classroom/lesson-plan/:id/publish'],
       ['POST', '/classroom/worksheet/generate'], ['PUT', '/classroom/worksheet/:id/publish'],
       ['PUT', '/content-gen/publish/:draftId'], ['POST', '/content-gen/generate'], ['POST', '/assessment-intelligence/assign'],
+      ['POST', '/subjects'], ['POST', '/subjects/:id/topics'],
+      ['GET', '/practice/bank/:topicId'], ['POST', '/practice/bank/:topicId'], ['POST', '/practice/bank/import'], ['DELETE', '/practice/bank/questions/:questionId'],
+      ['GET', '/teacher-analytics/pilot-report/:topicId'],
+      ['DELETE', '/teacher/classes/:id/students/:studentId'], ['DELETE', '/teacher/classes/:id'],
     ]) {
       expect(find(m, p)?.roles).toEqual(staff);
     }

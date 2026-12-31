@@ -1,5 +1,13 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+    completion,
+    improvement,
+    itemAnalysis,
+    overrideSummary,
+    perStudent,
+    pseudonyms,
+} from '../pilot/pilot-metrics';
 
 @Injectable()
 export class TeacherAnalyticsService {
@@ -145,6 +153,18 @@ export class TeacherAnalyticsService {
                     orderBy: { createdAt: 'desc' },
                     take: 20,
                 },
+                studentInterventions: {
+                    where: { action: 'OVERRIDE' },
+                    select: {
+                        id: true,
+                        overrideDetails: true,
+                        feedback: true,
+                        createdAt: true,
+                        teacher: { select: { name: true } },
+                    },
+                    orderBy: { createdAt: 'desc' },
+                    take: 20,
+                },
             },
         });
 
@@ -156,6 +176,107 @@ export class TeacherAnalyticsService {
                 ...m,
                 targetDifficulty: m.difficultyState,
             })),
+        };
+    }
+
+    /**
+     * Builds a live, scoped pilot metrics report for one topic using the pure pilot-metrics helpers.
+     */
+    async getPilotReport(topicId: string, studentIds: string[]) {
+        const topic = await this.prisma.topic.findUnique({
+            where: { id: topicId },
+            include: { subject: { select: { id: true, name: true } } },
+        });
+        if (!topic) throw new NotFoundException('Topic not found.');
+
+        const sessionRows = await this.prisma.practiceSession.findMany({
+            where: {
+                topicId,
+                userId: { in: studentIds },
+                user: { role: 'STUDENT' },
+            },
+            orderBy: { startTime: 'asc' },
+        });
+
+        const sessions = sessionRows.map((s) => ({
+            id: s.id,
+            userId: s.userId,
+            score: s.score,
+            startTime: s.startTime,
+            endTime: s.endTime,
+            durationSeconds: s.durationSeconds,
+            servedCount: s.servedQuestionIds ? JSON.parse(s.servedQuestionIds).length : 0,
+        }));
+
+        const sessionIds = sessions.map((s) => s.id);
+        const activeUserIds = [...new Set(sessions.map((s) => s.userId))];
+
+        const [answers, questions, overrides, consents, students] = await Promise.all([
+            sessionIds.length
+                ? this.prisma.userAnswer.findMany({ where: { sessionId: { in: sessionIds } } })
+                : Promise.resolve([] as { sessionId: string; questionId: string; answer: string; isCorrect: boolean }[]),
+            this.prisma.question.findMany({
+                where: { topicId, source: 'BANK' },
+                orderBy: [{ difficulty: 'asc' }, { id: 'asc' }],
+            }),
+            activeUserIds.length
+                ? this.prisma.teacherIntervention.findMany({
+                      where: { action: 'OVERRIDE', studentId: { in: activeUserIds } },
+                  })
+                : Promise.resolve([] as { teacherId: string; studentId: string }[]),
+            activeUserIds.length
+                ? this.prisma.consentRecord.findMany({
+                      where: { studentId: { in: activeUserIds } },
+                  })
+                : Promise.resolve([] as { studentId: string }[]),
+            studentIds.length
+                ? this.prisma.user.findMany({
+                      where: { id: { in: studentIds }, role: 'STUDENT' },
+                      select: { id: true, name: true },
+                  })
+                : Promise.resolve([] as { id: string; name: string | null }[]),
+        ]);
+
+        const pseudoMap = pseudonyms(activeUserIds);
+        const nameMap = new Map(students.map((st) => [st.id, st.name || 'Student']));
+        const comp = completion(sessions);
+        const perStudentRows = perStudent(sessions);
+        const imp = improvement(perStudentRows);
+        const items = itemAnalysis(questions, answers);
+        const ov = overrideSummary(overrides.map((o) => ({ teacherId: o.teacherId, studentId: o.studentId })));
+        const studentsWithoutConsent = activeUserIds.filter((uid) => !consents.some((c) => c.studentId === uid)).length;
+
+        return {
+            generatedAt: new Date().toISOString(),
+            topic: { id: topic.id, title: topic.title, subjectName: topic.subject.name },
+            totals: {
+                enrolledStudents: studentIds.length,
+                studentsWithSession: activeUserIds.length,
+                studentsCompleted: perStudentRows.length,
+                sessionsStarted: comp.started,
+                sessionsCompleted: comp.completed,
+                completionRate: comp.rate,
+                answersRecorded: answers.length,
+                improvedCount: imp.improved,
+                improvedEligible: imp.eligible,
+                improvedShare: imp.share,
+                overrideCount: ov.count,
+                overrideStudents: ov.students,
+                overrideTeachers: ov.teachers,
+                studentsWithoutConsent,
+                bankQuestionCount: questions.length,
+            },
+            students: perStudentRows.map((row) => ({
+                pseudonym: pseudoMap.get(row.userId) ?? 'S?',
+                name: nameMap.get(row.userId) ?? 'Student',
+                sessions: row.sessions,
+                avgScore: Math.round(row.avgScore),
+                firstScore: Math.round(row.firstScore),
+                lastScore: Math.round(row.lastScore),
+                delta: Math.round(row.delta),
+                minutes: Math.round(row.minutes * 10) / 10,
+            })),
+            items: [...items].sort((a, b) => b.flags.length - a.flags.length || b.attempts - a.attempts),
         };
     }
 

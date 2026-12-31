@@ -1,7 +1,7 @@
 "use client";
 
 import MainLayout from "@/app/components/MainLayout";
-import { AlertCircle, ArrowRight, BarChart2, BookOpen, CheckCircle2 } from "lucide-react";
+import { AlertCircle, ArrowRight, BookOpen, CheckCircle2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import api from "@/lib/axios";
 import { useRouter } from "next/navigation";

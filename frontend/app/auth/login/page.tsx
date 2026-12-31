@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import Link from "next/link";
 import { Sparkles } from "lucide-react";
@@ -11,10 +11,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [isMounted, setIsMounted] = useState(false);
   const showDemos = demoLoginsEnabled(process.env.NEXT_PUBLIC_SHOW_DEMO_LOGINS);
-
-  useEffect(() => setIsMounted(true), []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -22,10 +19,11 @@ export default function LoginPage() {
     setIsLoading(true);
     try {
       await login(email, password);
-    } catch (err: any) {
-      const status = err?.response?.status;
-      const serverMsg = err?.response?.data?.message;
-      if (!err?.response) {
+    } catch (err: unknown) {
+      const response = (err as { response?: { status?: number; data?: { message?: string } } })?.response;
+      const status = response?.status;
+      const serverMsg = response?.data?.message;
+      if (!response) {
         setError("Cannot reach the server. Please check your connection and try again.");
       } else if (status === 429) {
         setError("Too many login attempts. Please wait a minute and try again.");
@@ -50,8 +48,6 @@ export default function LoginPage() {
       setIsLoading(false);
     }
   };
-
-  if (!isMounted) return null;
 
   return (
     <div className="min-h-screen w-full flex bg-white font-sans text-slate-900">

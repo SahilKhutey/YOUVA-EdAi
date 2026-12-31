@@ -64,6 +64,24 @@ describe('ConsentService', () => {
     process.env.REQUIRE_CONSENT = 'false';
     await expect(svc.assertActiveConsent('s1')).resolves.toBeUndefined();
   });
+
+  it('getMyConsentStatus returns caller status without guardian contact details', async () => {
+    const { prisma } = makeDb();
+    const svc = new ConsentService(prisma);
+    expect(await svc.getMyConsentStatus('s1')).toEqual({
+      enforcementEnabled: true,
+      active: false,
+      recordsCount: 0,
+      signedAt: null,
+      formVersion: null,
+    });
+
+    await svc.record('teacher1', input);
+    const status = await svc.getMyConsentStatus('s1');
+    expect(status.active).toBe(true);
+    expect(status.formVersion).toBe('pilot-v1');
+    expect((status as any).guardianName).toBeUndefined();
+  });
 });
 
 describe('ConsentService.eraseStudent', () => {

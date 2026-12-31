@@ -165,3 +165,23 @@ Each entry: what was decided, why, and what evidence supports it. Add new entrie
 - Context: `/auth/register` posted twice (causing 409 errors) and displayed a non-functional Teacher toggle; login hid lockout/429 messages and exposed hardcoded demo buttons; `MobileDrawer` hid `<Sidebar />` (`hidden md:flex`); student-detail read `targetDifficulty` while the backend returned `difficultyState` and lacked revoke/erase/unpracticed-topic controls; no teacher class/enrollment UI existed.
 - Decision: fix double-POST registration, gate demo logins behind `NEXT_PUBLIC_SHOW_DEMO_LOGINS` (default off), hide AI-only navigation links when `NEXT_PUBLIC_ENABLE_AI_MENTOR` is off, map `targetDifficulty` in `TeacherAnalyticsService`, add revoke/admin-erase/any-topic override controls and `/dashboard/teacher/classes`.
 - Evidence: `backend/src/teacher-analytics/scope.spec.ts`, `frontend/lib/safety.test.mjs`, `frontend` typecheck/tests/build.
+
+## D-036: Upgrade Next.js to 16.5.3 and apply non-breaking dependency patches
+- Context: `next build` on `16.4.2` exited with `SecurityFatalError` citing a known Next.js vulnerability; `npm audit` reported 25 production vulnerabilities in the backend (incl. 1 critical `cross-spawn`) and 32 in the frontend (incl. 1 critical).
+- Decision: upgrade `next` and `eslint-config-next` to `16.5.3` and run non-breaking `npm audit fix` (no `--force` downgrades) in both packages. Remaining advisories: backend 12 (0 critical; `cheerio` scraping + dev-only `@nestjs/cli`), frontend 11 (0 critical; build-time `@ducanh2912/next-pwa` + dev-only `shadcn`).
+- Evidence: `frontend` `npm run build` exits 0 (35/35 static pages); backend unit/e2e/build pass.
+
+## D-037: Teacher Question Bank, Curriculum, Pilot Report, and Class Management UIs
+- Context: creating subjects/topics, importing reviewed questions, viewing pilot report metrics, and removing students/classes required CLI scripts or direct API calls.
+- Decision: add teacher/admin-guarded APIs reusing `item-bank.ts` validation (`reviewed: true` + `reviewedBy` required; deletion blocked with 409 once answered) and `pilot-metrics.ts` pure helpers; build `/dashboard/teacher/question-bank`, `/dashboard/teacher/pilot-report`, and remove/delete controls on `/dashboard/teacher/classes`.
+- Evidence: `backend/src/practice/practice-bank.spec.ts`, `backend/src/subjects/subjects.service.spec.ts`, `backend/src/security/route-coverage.spec.ts`, `backend/src/teacher-analytics/scope.spec.ts`, `backend/src/teacher-ops/enroll.spec.ts`, `backend/test/mvp-flow.e2e-spec.ts`.
+
+## D-038: Readiness healthcheck, student consent visibility, and silence off-mode Gemini warning
+- Context: production hosts need a public healthcheck path; students had no way to see consent status before starting a quiz; `AiService` logged a `GEMINI_API_KEY` warning even when `ENABLE_AI_FEATURES=false`.
+- Decision: add `GET /health` (configured in `render.yaml` as `healthCheckPath: /api/health`), add `GET /consent/me` (caller status only, no guardian contact info), and emit the missing-key warning only when `ENABLE_AI_FEATURES=true`.
+- Evidence: `backend/src/consent/consent.service.spec.ts`, `backend/src/security/route-coverage.spec.ts`, `backend/test/mvp-flow.e2e-spec.ts`.
+
+## D-039: Remove dead UI controls and bring MVP frontend files to 0 ESLint errors/warnings
+- Context: `Settings` had fake non-interactive notification/animation toggles and stale `AuthContext` state; `Profile` lacked `MainLayout`; `Recent Sessions` loaded empty AI `/learning/history` with a dead Resume button; `Navbar` search input was inert; `GlobalSearch` linked to a missing `/dashboard/learn` route; landing page over-emphasized AI over reviewed practice; ESLint reported 28 errors/warnings across MVP files.
+- Decision: add `refreshUser()` to `AuthContext`, replace fake settings switches with real role/consent status, point `Sessions` to `/analytics/recent-sessions`, wire `Navbar` search to `⌘K` and avatar to `/dashboard/profile`, fix `GlobalSearch` routes, align landing copy, and clean all ESLint errors and warnings across the 24 MVP frontend files.
+- Evidence: `npx eslint` on all 24 MVP frontend files returns 0 errors and 0 warnings; `next build` exits 0.
