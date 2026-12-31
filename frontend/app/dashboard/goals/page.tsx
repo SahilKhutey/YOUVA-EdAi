@@ -1,8 +1,12 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import MainLayout from "@/app/components/MainLayout";
+import { PageHeader } from "@/components/ui/page-header";
+import { EmptyState } from "@/components/ui/empty-state";
 import { useAuth } from "@/context/AuthContext";
 import api from "@/lib/axios";
+import { getApiErrorMessage } from "@/lib/api-error.mjs";
 import {
     Target,
     Zap,
@@ -11,6 +15,7 @@ import {
     CheckCircle2,
     Loader2,
     TrendingUp,
+    AlertCircle,
 } from "lucide-react";
 
 // ──────── types ────────
@@ -158,33 +163,55 @@ export default function GoalsPage() {
     const [data, setData] = useState<Progress | null>(null);
     const [loading, setLoading] = useState(true);
     const [editing, setEditing] = useState(false);
+    const [error, setError] = useState<string | null>(null);
 
-    const fetch = useCallback(async () => {
+    const fetchGoal = useCallback(async () => {
         try {
             const res = await api.get("/goals/progress");
             setData(res.data);
-        } catch {
+            setError(null);
+        } catch (err) {
             setData(null);
+            setError(getApiErrorMessage(err, "Unable to load your weekly goal."));
         } finally {
             setLoading(false);
         }
     }, []);
 
-    useEffect(() => { if (user) fetch(); }, [user, fetch]);
+    useEffect(() => {
+        if (!user) return;
+        let cancelled = false;
+        api.get("/goals/progress")
+            .then((res) => {
+                if (!cancelled) {
+                    setData(res.data);
+                    setError(null);
+                }
+            })
+            .catch((err) => {
+                if (!cancelled) {
+                    setData(null);
+                    setError(getApiErrorMessage(err, "Unable to load your weekly goal."));
+                }
+            })
+            .finally(() => {
+                if (!cancelled) setLoading(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [user]);
 
     const handleSave = async (weeklyXpTarget: number, weeklyStudyMinutes: number) => {
-        await api.post("/goals", { weeklyXpTarget, weeklyStudyMinutes });
-        setEditing(false);
-        await fetch();
+        try {
+            await api.post("/goals", { weeklyXpTarget, weeklyStudyMinutes });
+            setEditing(false);
+            setError(null);
+            await fetchGoal();
+        } catch (err) {
+            setError(getApiErrorMessage(err, "Unable to save your weekly goal."));
+        }
     };
-
-    if (loading) {
-        return (
-            <div className="flex items-center justify-center min-h-[60vh]">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            </div>
-        );
-    }
 
     const p = data?.progress;
     const noGoal = !data;
@@ -192,61 +219,76 @@ export default function GoalsPage() {
     const defaultMins = 120;
 
     return (
-        <div className="max-w-3xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-6">
-            {/* Header */}
-            <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                    <div className="p-3 bg-primary/10 rounded-xl">
-                        <Target className="h-8 w-8 text-primary" />
-                    </div>
-                    <div>
-                        <h1 className="text-3xl font-bold text-foreground">Weekly Goals</h1>
-                        <p className="text-muted-foreground text-sm">
-                            {p
-                                ? `Week of ${new Date(p.weekStart).toLocaleDateString("en-US", { month: "short", day: "numeric" })} — ${new Date(p.weekEnd).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
-                                : "Set targets to stay motivated"}
-                        </p>
-                    </div>
-                </div>
-                {!editing && (
-                    <button
-                        onClick={() => setEditing(true)}
-                        className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-border text-sm font-medium hover:bg-muted transition-colors"
-                    >
-                        <Edit3 className="h-4 w-4" />
-                        {noGoal ? "Set Goal" : "Edit"}
-                    </button>
-                )}
-            </div>
+        <MainLayout>
+        <div className="max-w-3xl mx-auto p-6 sm:p-8 space-y-6">
+            <PageHeader
+                title="Weekly Goals"
+                description={
+                    p
+                        ? `Week of ${new Date(p.weekStart).toLocaleDateString("en-US", { month: "short", day: "numeric" })} — ${new Date(p.weekEnd).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
+                        : "Set targets to stay consistent each week."
+                }
+                icon={Target}
+                breadcrumbs={[
+                    { label: "Dashboard", href: "/dashboard" },
+                    { label: "Goals" },
+                ]}
+                actions={
+                    !loading && !editing ? (
+                        <button
+                            type="button"
+                            onClick={() => setEditing(true)}
+                            className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-border bg-card text-sm font-medium text-foreground hover:bg-muted transition-colors"
+                        >
+                            <Edit3 className="h-4 w-4" />
+                            {noGoal ? "Set Goal" : "Edit"}
+                        </button>
+                    ) : undefined
+                }
+            />
 
-            {/* Editor */}
-            {editing && (
-                <GoalEditor
-                    initial={{
-                        xp: data?.goal.weeklyXpTarget ?? defaultXp,
-                        mins: data?.goal.weeklyStudyMinutes ?? defaultMins,
-                    }}
-                    onSave={handleSave}
-                    onCancel={() => setEditing(false)}
-                />
-            )}
-
-            {/* No goal state */}
-            {noGoal && !editing && (
-                <div className="bg-card border border-dashed border-border rounded-2xl p-12 text-center">
-                    <Target className="h-12 w-12 text-muted-foreground/40 mx-auto mb-3" />
-                    <p className="font-semibold text-foreground">No goal set yet</p>
-                    <p className="text-sm text-muted-foreground mt-1 mb-4">
-                        Set a weekly XP target and study time to track your progress.
-                    </p>
-                    <button
-                        onClick={() => setEditing(true)}
-                        className="px-5 py-2 bg-primary text-primary-foreground rounded-xl text-sm font-semibold hover:bg-primary/90 transition-colors"
-                    >
-                        Set My First Goal
-                    </button>
+            {error && (
+                <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive flex items-center gap-2">
+                    <AlertCircle className="h-4 w-4 shrink-0" />
+                    {error}
                 </div>
             )}
+
+            {loading ? (
+                <div className="flex items-center justify-center min-h-[40vh]">
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                </div>
+            ) : (
+                <>
+                    {/* Editor */}
+                    {editing && (
+                        <GoalEditor
+                            initial={{
+                                xp: data?.goal.weeklyXpTarget ?? defaultXp,
+                                mins: data?.goal.weeklyStudyMinutes ?? defaultMins,
+                            }}
+                            onSave={handleSave}
+                            onCancel={() => setEditing(false)}
+                        />
+                    )}
+
+                    {/* No goal state */}
+                    {noGoal && !editing && (
+                        <EmptyState
+                            icon={Target}
+                            title="No goal set yet"
+                            description="Set a weekly XP target and study time to track your progress."
+                            action={
+                                <button
+                                    type="button"
+                                    onClick={() => setEditing(true)}
+                                    className="px-5 py-2.5 bg-primary text-primary-foreground rounded-xl text-sm font-semibold hover:bg-primary/90 transition-colors"
+                                >
+                                    Set My First Goal
+                                </button>
+                            }
+                        />
+                    )}
 
             {/* Progress cards */}
             {p && !editing && (
@@ -333,11 +375,14 @@ export default function GoalsPage() {
                         <p className="text-xs text-muted-foreground mt-2">
                             {p.xpPct < 100 && p.studyPct < 100
                                 ? `${p.weeklyXpTarget - p.weeklyXp > 0 ? `${(p.weeklyXpTarget - p.weeklyXp).toLocaleString()} XP` : ""} ${p.weeklyStudyMinutesTarget - p.weeklyStudyMinutes > 0 ? `and ${p.weeklyStudyMinutesTarget - p.weeklyStudyMinutes}m of study time` : ""} remaining this week.`
-                                : "🎉 You've crushed your goals this week! Keep it up!"}
+                                : "You've reached your goals this week! Keep it up!"}
                         </p>
                     </div>
                 </>
             )}
+                </>
+            )}
         </div>
+        </MainLayout>
     );
 }

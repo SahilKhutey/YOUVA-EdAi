@@ -83,16 +83,18 @@ export default function WorkspacePage() {
     <MainLayout>
       <div className="relative h-[calc(100vh-72px)] overflow-hidden bg-background font-sans">
         {/* Mode Switcher */}
-        <div className="absolute top-4 right-[80px] z-50 flex gap-2 hidden xl:flex">
+        <div className="absolute top-4 right-[80px] z-50 gap-2 hidden xl:flex">
           <button
+            type="button"
             onClick={() => setMode("input")}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${mode === "input" ? "bg-primary text-white" : "bg-white text-muted-foreground shadow-sm hover:text-foreground"}`}
+            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${mode === "input" ? "bg-primary text-primary-foreground" : "bg-card border border-border text-muted-foreground shadow-sm hover:text-foreground"}`}
           >
             Input Mode
           </button>
           <button
+            type="button"
             onClick={() => setMode("output")}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${mode === "output" ? "bg-primary text-white" : "bg-white text-muted-foreground shadow-sm hover:text-foreground"}`}
+            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${mode === "output" ? "bg-primary text-primary-foreground" : "bg-card border border-border text-muted-foreground shadow-sm hover:text-foreground"}`}
           >
             Output Mode
           </button>
@@ -160,14 +162,12 @@ export default function WorkspacePage() {
                   </div>
 
                   {/* Screen Board (50%) */}
-                  <div className="flex-1 bg-white rounded-2xl shadow-sm border border-border p-6 overflow-y-auto min-h-[300px]">
-                    <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+                  <div className="flex-1 bg-card rounded-2xl shadow-sm border border-border p-6 overflow-y-auto min-h-[300px]">
+                    <h3 className="text-lg font-semibold mb-4 flex items-center gap-2 text-foreground">
                       <span className="w-2 h-6 bg-secondary rounded-full" />
                       Smart Board Recap
                     </h3>
                     <div className="space-y-4 text-muted-foreground whitespace-pre-wrap">
-                      {" "}
-                      {/* whitespace-pre-wrap ensures formatting is preserved */}
                       <p>{explanation}</p>
                     </div>
                   </div>
@@ -179,12 +179,12 @@ export default function WorkspacePage() {
                   <AudioPlayer topic={topic} />
 
                   {/* Download Doc Card */}
-                  <div className="bg-white rounded-2xl shadow-sm border border-border p-6 flex flex-col items-center justify-center gap-4 hover:border-secondary/50 transition-colors cursor-pointer group h-[240px]">
-                    <div className="w-16 h-16 bg-green-50 text-secondary rounded-full flex items-center justify-center group-hover:scale-110 transition-transform">
+                  <div className="bg-card rounded-2xl shadow-sm border border-border p-6 flex flex-col items-center justify-center gap-4 hover:border-secondary/50 transition-colors h-[240px]">
+                    <div className="w-16 h-16 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-full flex items-center justify-center">
                       <Download className="h-8 w-8" />
                     </div>
                     <h4 className="font-semibold text-foreground">
-                      Download Doc
+                      Export Notes
                     </h4>
                   </div>
 

@@ -1,14 +1,9 @@
 "use client";
 
 import MainLayout from "@/app/components/MainLayout";
-import {
-  RefreshCw,
-  Zap,
-  TrendingUp,
-  Calendar,
-  Clock,
-  ArrowRight,
-} from "lucide-react";
+import { PageHeader } from "@/components/ui/page-header";
+import { EmptyState } from "@/components/ui/empty-state";
+import { RefreshCw, Zap, TrendingUp } from "lucide-react";
 import { useEffect, useState } from "react";
 import api from "@/lib/axios";
 import { useRouter } from "next/navigation";
@@ -65,26 +60,24 @@ export default function RevisionPage() {
 
   return (
     <MainLayout>
-      <div className="max-w-7xl mx-auto p-8">
-        <header className="mb-10">
-          <h1 className="text-3xl font-bold text-foreground flex items-center gap-3">
-            <RefreshCw className="w-8 h-8 text-primary" />
-            Smart Revision
-          </h1>
-          <p className="text-muted-foreground mt-2 text-lg">
-            Spaced repetition ensures you never forget what you've learned.
-          </p>
-        </header>
+      <div className="max-w-7xl mx-auto p-6 sm:p-8 space-y-6">
+        <PageHeader
+          title="Smart Revision"
+          description="Review topics prioritized by lower mastery and time since last practice."
+          icon={RefreshCw}
+          breadcrumbs={[
+            { label: "Dashboard", href: "/dashboard" },
+            { label: "Revision" },
+          ]}
+        />
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Main Focus Area */}
           <div className="lg:col-span-2 space-y-6">
-            <section className="bg-white rounded-2xl shadow-sm border border-border p-8 relative overflow-hidden">
-              <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full -translate-y-1/2 translate-x-1/2 blur-3xl pointer-events-none"></div>
-
+            <section className="bg-card rounded-2xl shadow-sm border border-border p-6 sm:p-8 relative overflow-hidden">
               <div className="relative z-10">
-                <h2 className="text-2xl font-bold text-foreground mb-4">
-                  Today's Focus
+                <h2 className="text-xl font-bold text-foreground mb-4">
+                  Today&apos;s Focus
                 </h2>
 
                 {loading ? (
@@ -94,26 +87,26 @@ export default function RevisionPage() {
                     <div className="h-16 bg-muted rounded-xl w-full"></div>
                   </div>
                 ) : suggestions.length > 0 ? (
-                  <div className="space-y-4 mb-8">
+                  <div className="space-y-3 mb-8">
                     {suggestions.map((item, idx) => (
                       <div
                         key={item.topicId}
-                        className="bg-muted/30 border border-transparent hover:border-primary/20 p-4 rounded-xl transition-all flex items-center justify-between group"
+                        className="bg-muted/40 border border-border hover:border-primary/30 p-4 rounded-xl transition-all flex items-center justify-between"
                       >
                         <div className="flex items-center gap-4">
-                          <div className="w-8 h-8 rounded-full bg-white border border-border flex items-center justify-center font-bold text-muted-foreground text-sm">
+                          <div className="w-8 h-8 rounded-full bg-card border border-border flex items-center justify-center font-bold text-muted-foreground text-sm">
                             {idx + 1}
                           </div>
                           <div>
-                            <h3 className="font-semibold text-foreground text-lg">
+                            <h3 className="font-semibold text-foreground">
                               {item.title}
                             </h3>
-                            <p className="text-sm text-muted-foreground flex items-center gap-2">
+                            <p className="text-xs text-muted-foreground flex items-center gap-2">
                               <span
                                 className={
                                   item.reason === "Low Mastery"
-                                    ? "text-red-500"
-                                    : "text-orange-500"
+                                    ? "text-destructive"
+                                    : "text-amber-600 dark:text-amber-400"
                                 }
                               >
                                 {item.reason}
@@ -139,11 +132,12 @@ export default function RevisionPage() {
                     ))}
                   </div>
                 ) : (
-                  <div className="text-center py-12">
-                    <p className="text-muted-foreground">
-                      No urgent revision needed today!
-                    </p>
-                  </div>
+                  <EmptyState
+                    icon={RefreshCw}
+                    title="No urgent revision needed today"
+                    description="Complete practice quizzes to surface topics that need spaced review."
+                    className="mb-6"
+                  />
                 )}
 
                 <button
@@ -170,50 +164,23 @@ export default function RevisionPage() {
             </section>
           </div>
 
-          {/* Stats Sidebar */}
+          {/* Summary Sidebar */}
           <div className="space-y-6">
-            <div className="bg-white rounded-2xl shadow-sm border border-border p-6">
-              <h3 className="font-semibold text-foreground mb-4 flex items-center gap-2">
-                <TrendingUp className="w-5 h-5 text-green-500" />
-                Your Progress
+            <div className="bg-card rounded-2xl shadow-sm border border-border p-6">
+              <h3 className="font-semibold text-foreground mb-3 flex items-center gap-2">
+                <TrendingUp className="w-5 h-5 text-emerald-500" />
+                Revision Queue
               </h3>
-              <div className="space-y-4">
-                <div>
-                  <div className="flex justify-between text-sm mb-1">
-                    <span className="text-muted-foreground">Weekly Goal</span>
-                    <span className="font-medium text-foreground">
-                      12/20 Topics
-                    </span>
-                  </div>
-                  <div className="h-2 bg-muted rounded-full overflow-hidden">
-                    <div className="h-full bg-green-500 w-[60%] rounded-full"></div>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-4 pt-2">
-                  <div className="bg-muted/30 p-3 rounded-lg text-center">
-                    <div className="text-2xl font-bold text-foreground">5</div>
-                    <div className="text-xs text-muted-foreground">
-                      Day Streak
-                    </div>
-                  </div>
-                  <div className="bg-muted/30 p-3 rounded-lg text-center">
-                    <div className="text-2xl font-bold text-foreground">
-                      85%
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      Retention
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <p className="text-sm text-muted-foreground">
+                <strong className="text-foreground">{suggestions.length}</strong>{" "}
+                topic{suggestions.length === 1 ? "" : "s"} currently queued for review.
+              </p>
             </div>
 
-            <div className="bg-gradient-to-br from-primary to-primary/80 rounded-2xl shadow-lg shadow-primary/20 p-6 text-primary-foreground">
-              <h3 className="font-bold text-xl mb-2">Did you know?</h3>
+            <div className="bg-primary rounded-2xl shadow-sm p-6 text-primary-foreground">
+              <h3 className="font-bold text-lg mb-2">How scheduling works</h3>
               <p className="text-primary-foreground/90 text-sm leading-relaxed">
-                Spaced repetition is most effective when you review a topic{" "}
-                <i>just</i> before you're about to forget it. Our AI calculates
-                this optimal moment for you!
+                Topics with lower mastery scores or longer gaps since your last quiz appear first in your daily review queue.
               </p>
             </div>
           </div>

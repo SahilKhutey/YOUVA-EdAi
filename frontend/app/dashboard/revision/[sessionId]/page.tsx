@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import api from "@/lib/axios";
+import { getApiErrorMessage } from "@/lib/api-error.mjs";
 import { useRouter, useParams } from "next/navigation";
 
 interface Question {
@@ -24,37 +25,29 @@ export default function RevisionSessionPage() {
   const params = useParams();
   const { sessionId } = params;
 
-  const [loading, setLoading] = useState(true);
-  const [questions, setQuestions] = useState<Question[]>([]);
+  const [questions] = useState<Question[]>(() => {
+    if (typeof window === "undefined" || !sessionId) return [];
+    try {
+      const stored = window.sessionStorage.getItem(`revision_session_${sessionId}`);
+      return stored ? (JSON.parse(stored) as Question[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [loading] = useState(false);
   const [answers, setAnswers] = useState<{ [key: string]: string }>({});
   const [results, setResults] = useState<{
     score: number;
     results: Result[];
   } | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!authLoading && !user) {
       router.push("/auth/login");
     }
   }, [authLoading, user, router]);
-
-  useEffect(() => {
-    if (user && sessionId) {
-      const stored = sessionStorage.getItem(`revision_session_${sessionId}`);
-      if (stored) {
-        setQuestions(JSON.parse(stored));
-        setLoading(false);
-      } else {
-        // If direct access or refresh wiped storage (unlikely for sessionStorage in same tab), redirect
-        // Ideally backend would support resumption, but for MVP this is fine.
-        console.warn("No session data found in storage");
-        // Optionally redirect: router.push('/dashboard/revision');
-        // But keeping it here might allow retry if just slow? No, logic is synchronous.
-        setLoading(false);
-      }
-    }
-  }, [user, sessionId]);
 
   const handleOptionSelect = (questionId: string, option: string) => {
     setAnswers((prev) => ({ ...prev, [questionId]: option }));
@@ -64,11 +57,12 @@ export default function RevisionSessionPage() {
     if (!sessionId || submitting) return;
 
     if (Object.keys(answers).length !== questions.length) {
-      alert("Please answer all questions before submitting.");
+      setError(`Please answer all questions before submitting (${questions.length - Object.keys(answers).length} remaining).`);
       return;
     }
 
     setSubmitting(true);
+    setError(null);
     const formattedAnswers = Object.entries(answers).map(([qId, ans]) => ({
       questionId: qId,
       answer: ans,
@@ -81,7 +75,7 @@ export default function RevisionSessionPage() {
       });
       setResults(response.data);
     } catch (err) {
-      console.error("Failed to submit quiz:", err);
+      setError(getApiErrorMessage(err, "Failed to submit revision session. Please try again."));
     } finally {
       setSubmitting(false);
     }
@@ -201,6 +195,12 @@ export default function RevisionSessionPage() {
             </div>
           ))}
         </div>
+
+        {error && (
+          <div role="alert" className="mt-6 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+            {error}
+          </div>
+        )}
 
         <div className="mt-8 flex justify-end">
           <button

@@ -1,9 +1,13 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
+import MainLayout from "@/app/components/MainLayout";
+import { EmptyState } from "@/components/ui/empty-state";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { useAuth } from "@/context/AuthContext";
 import { useParams, useRouter } from "next/navigation";
 import api from "@/lib/axios";
+import { getApiErrorMessage } from "@/lib/api-error.mjs";
 import ReactMarkdown from "react-markdown";
 import {
     ArrowLeft,
@@ -40,12 +44,8 @@ interface Post {
     replies: Reply[];
 }
 
-function TimeAgo({ date }: { date: string }) {
-    const diff = Math.floor((Date.now() - new Date(date).getTime()) / 1000);
-    if (diff < 60) return <span>{diff}s ago</span>;
-    if (diff < 3600) return <span>{Math.floor(diff / 60)}m ago</span>;
-    if (diff < 86400) return <span>{Math.floor(diff / 3600)}h ago</span>;
-    return <span>{Math.floor(diff / 86400)}d ago</span>;
+function FormatDate({ date }: { date: string }) {
+    return <span>{new Date(date).toLocaleDateString()}</span>;
 }
 
 function AuthorPill({ author }: { author: Author }) {
@@ -73,24 +73,33 @@ export default function PostDetailPage() {
     const router = useRouter();
     const [post, setPost] = useState<Post | null>(null);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
     const [replyBody, setReplyBody] = useState("");
     const [submitting, setSubmitting] = useState(false);
     const bottomRef = useRef<HTMLDivElement>(null);
 
     const isTeacher = user?.role === "TEACHER" || user?.role === "ADMIN";
 
-    const fetchPost = useCallback(async () => {
-        try {
-            const res = await api.get(`/forum/post/${postId}`);
-            setPost(res.data);
-        } catch (e) {
-            console.error(e);
-        } finally {
-            setLoading(false);
-        }
-    }, [postId]);
-
-    useEffect(() => { if (user && postId) fetchPost(); }, [user, postId, fetchPost]);
+    useEffect(() => {
+        if (!user || !postId) return;
+        let cancelled = false;
+        api.get<Post>(`/forum/post/${postId}`)
+            .then((res) => {
+                if (!cancelled) {
+                    setPost(res.data);
+                    setError(null);
+                }
+            })
+            .catch((err) => {
+                if (!cancelled) setError(getApiErrorMessage(err, "Unable to load this discussion post."));
+            })
+            .finally(() => {
+                if (!cancelled) setLoading(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [user, postId]);
 
     const handleReply = async () => {
         if (!replyBody.trim()) return;
@@ -134,23 +143,33 @@ export default function PostDetailPage() {
 
     if (loading) {
         return (
-            <div className="flex items-center justify-center min-h-[60vh]">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            </div>
+            <MainLayout>
+                <div className="flex items-center justify-center min-h-[60vh]">
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                </div>
+            </MainLayout>
         );
     }
     if (!post) {
         return (
-            <div className="max-w-3xl mx-auto py-12 px-4 text-center text-muted-foreground">
-                Post not found.
-            </div>
+            <MainLayout>
+                <div className="max-w-3xl mx-auto p-6 sm:p-8">
+                    <EmptyState
+                        icon={MessageSquare}
+                        title="Discussion post unavailable"
+                        description={error || "Post not found."}
+                    />
+                </div>
+            </MainLayout>
         );
     }
 
     return (
-        <div className="max-w-3xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-6">
+        <MainLayout>
+        <div className="max-w-3xl mx-auto p-6 sm:p-8 space-y-6">
             {/* Back nav */}
             <button
+                type="button"
                 onClick={() => router.back()}
                 className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
             >
@@ -164,18 +183,13 @@ export default function PostDetailPage() {
                 {/* Status badges */}
                 <div className="flex items-center gap-2 flex-wrap">
                     {post.isPinned && (
-                        <span className="flex items-center gap-1 text-xs bg-primary/10 text-primary px-2.5 py-1 rounded-full font-bold">
+                        <StatusBadge tone="info">
                             <Pin className="h-3 w-3" /> Pinned
-                        </span>
+                        </StatusBadge>
                     )}
-                    <span
-                        className={`text-xs px-2.5 py-1 rounded-full font-bold ${post.status === "RESOLVED"
-                                ? "bg-emerald-100 text-emerald-700"
-                                : "bg-amber-100 text-amber-700"
-                            }`}
-                    >
-                        {post.status === "RESOLVED" ? "✓ Resolved" : "Open"}
-                    </span>
+                    <StatusBadge tone={post.status === "RESOLVED" ? "success" : "warning"}>
+                        {post.status === "RESOLVED" ? "Resolved" : "Open"}
+                    </StatusBadge>
                     <span className="text-xs text-muted-foreground ml-auto">
                         {post.topic.subject.name} › {post.topic.title}
                     </span>
@@ -184,7 +198,7 @@ export default function PostDetailPage() {
                 <h1 className="text-xl font-bold text-foreground">{post.title}</h1>
 
                 {/* Post body */}
-                <div className="prose prose-sm prose-slate dark:prose-invert max-w-none text-foreground/80">
+                <div className="prose prose-sm dark:prose-invert max-w-none text-foreground/90">
                     <ReactMarkdown>{post.body}</ReactMarkdown>
                 </div>
 
@@ -192,9 +206,10 @@ export default function PostDetailPage() {
                 <div className="flex items-center gap-3 pt-2 border-t border-border flex-wrap">
                     <AuthorPill author={post.author} />
                     <span className="text-xs text-muted-foreground">
-                        <TimeAgo date={post.createdAt} />
+                        <FormatDate date={post.createdAt} />
                     </span>
                     <button
+                        type="button"
                         onClick={handleUpvotePost}
                         className="flex items-center gap-1.5 ml-auto px-3 py-1.5 rounded-xl bg-muted hover:bg-primary/10 hover:text-primary transition-colors text-sm font-medium text-muted-foreground"
                     >
@@ -221,31 +236,32 @@ export default function PostDetailPage() {
                     <div
                         key={reply.id}
                         className={`bg-card border rounded-2xl p-5 transition-all ${reply.isAccepted
-                                ? "border-emerald-400 ring-1 ring-emerald-400/30 bg-emerald-50/30"
+                                ? "border-emerald-500/40 bg-emerald-500/5"
                                 : "border-border"
                             }`}
                     >
                         {reply.isAccepted && (
-                            <div className="flex items-center gap-1.5 mb-3 text-emerald-700">
+                            <div className="flex items-center gap-1.5 mb-3 text-emerald-700 dark:text-emerald-300">
                                 <CheckCircle2 className="h-4 w-4" />
                                 <span className="text-xs font-bold uppercase tracking-wide">Accepted Answer</span>
                             </div>
                         )}
 
-                        <div className="prose prose-sm prose-slate dark:prose-invert max-w-none text-foreground/80">
+                        <div className="prose prose-sm dark:prose-invert max-w-none text-foreground/90">
                             <ReactMarkdown>{reply.body}</ReactMarkdown>
                         </div>
 
                         <div className="flex items-center gap-3 mt-3 pt-3 border-t border-border flex-wrap">
                             <AuthorPill author={reply.author} />
                             <span className="text-xs text-muted-foreground">
-                                <TimeAgo date={reply.createdAt} />
+                                <FormatDate date={reply.createdAt} />
                             </span>
 
                             {isTeacher && !reply.isAccepted && (
                                 <button
+                                    type="button"
                                     onClick={() => handleAccept(reply.id)}
-                                    className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-semibold transition-colors"
+                                    className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 text-xs font-semibold transition-colors"
                                 >
                                     <CheckCircle2 className="h-3.5 w-3.5" />
                                     Mark as Answer
@@ -265,10 +281,11 @@ export default function PostDetailPage() {
                     onChange={(e) => setReplyBody(e.target.value)}
                     placeholder="Share your answer or insight… (Markdown supported)"
                     rows={5}
-                    className="w-full px-4 py-3 bg-muted/50 border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 resize-none transition"
+                    className="w-full px-4 py-3 bg-muted/50 border border-border rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 resize-none transition"
                 />
                 <div className="flex justify-end">
                     <button
+                        type="button"
                         onClick={handleReply}
                         disabled={submitting || !replyBody.trim()}
                         className="flex items-center gap-2 px-5 py-2.5 bg-primary text-primary-foreground rounded-xl text-sm font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors"
@@ -279,5 +296,6 @@ export default function PostDetailPage() {
                 </div>
             </div>
         </div>
+        </MainLayout>
     );
 }

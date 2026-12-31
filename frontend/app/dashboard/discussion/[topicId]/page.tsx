@@ -1,12 +1,17 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
+import MainLayout from "@/app/components/MainLayout";
+import { PageHeader } from "@/components/ui/page-header";
+import { EmptyState } from "@/components/ui/empty-state";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { useAuth } from "@/context/AuthContext";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import api from "@/lib/axios";
+import { getApiErrorMessage } from "@/lib/api-error.mjs";
 import Link from "next/link";
 import {
-    ArrowLeft,
+    AlertCircle,
     MessageSquare,
     CheckCircle2,
     Pin,
@@ -29,12 +34,8 @@ interface Post {
     _count: { replies: number };
 }
 
-function TimeAgo({ date }: { date: string }) {
-    const diff = Math.floor((Date.now() - new Date(date).getTime()) / 1000);
-    if (diff < 60) return <span>{diff}s ago</span>;
-    if (diff < 3600) return <span>{Math.floor(diff / 60)}m ago</span>;
-    if (diff < 86400) return <span>{Math.floor(diff / 3600)}h ago</span>;
-    return <span>{Math.floor(diff / 86400)}d ago</span>;
+function FormatDate({ date }: { date: string }) {
+    return <span>{new Date(date).toLocaleDateString()}</span>;
 }
 
 // ──────── compose drawer ────────
@@ -47,7 +48,6 @@ function ComposeDrawer({
     onClose: () => void;
     onCreated: (post: Post) => void;
 }) {
-    const { user } = useAuth();
     const [title, setTitle] = useState("");
     const [body, setBody] = useState("");
     const [submitting, setSubmitting] = useState(false);
@@ -118,28 +118,33 @@ function ComposeDrawer({
 export default function TopicDiscussionPage() {
     const { user } = useAuth();
     const { topicId } = useParams<{ topicId: string }>();
-    const router = useRouter();
     const [posts, setPosts] = useState<Post[]>([]);
-    const [topicTitle, setTopicTitle] = useState("");
     const [loading, setLoading] = useState(true);
     const [showCompose, setShowCompose] = useState(false);
+    const [error, setError] = useState<string | null>(null);
 
     const isTeacher = user?.role === "TEACHER" || user?.role === "ADMIN";
 
-    const fetchPosts = useCallback(async () => {
-        try {
-            const res = await api.get(`/forum/topic/${topicId}`);
-            const data: Post[] = res.data;
-            setPosts(data);
-            // Get topic title from first post's context or refetch — use subject route
-        } catch (e) {
-            console.error(e);
-        } finally {
-            setLoading(false);
-        }
-    }, [topicId]);
-
-    useEffect(() => { if (user && topicId) fetchPosts(); }, [user, topicId, fetchPosts]);
+    useEffect(() => {
+        if (!user || !topicId) return;
+        let cancelled = false;
+        api.get<Post[]>(`/forum/topic/${topicId}`)
+            .then((res) => {
+                if (!cancelled) {
+                    setPosts(res.data || []);
+                    setError(null);
+                }
+            })
+            .catch((err) => {
+                if (!cancelled) setError(getApiErrorMessage(err, "Unable to load topic discussions."));
+            })
+            .finally(() => {
+                if (!cancelled) setLoading(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [user, topicId]);
 
     const handlePin = async (postId: string) => {
         try {
@@ -166,16 +171,8 @@ export default function TopicDiscussionPage() {
         setPosts((prev) => [post, ...prev]);
     };
 
-    if (loading) {
-        return (
-            <div className="flex items-center justify-center min-h-[60vh]">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            </div>
-        );
-    }
-
     return (
-        <>
+        <MainLayout>
             {showCompose && (
                 <ComposeDrawer
                     topicId={topicId}
@@ -184,55 +181,60 @@ export default function TopicDiscussionPage() {
                 />
             )}
 
-            <div className="max-w-3xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-6">
-                {/* Nav */}
-                <div className="flex items-center gap-3 justify-between">
-                    <button
-                        onClick={() => router.back()}
-                        className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
-                    >
-                        <ArrowLeft className="h-4 w-4" />
-                        All Topics
-                    </button>
-                    <button
-                        onClick={() => setShowCompose(true)}
-                        className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-xl text-sm font-semibold hover:bg-primary/90 transition-colors"
-                    >
-                        <PlusCircle className="h-4 w-4" />
-                        Ask Question
-                    </button>
-                </div>
+            <div className="max-w-3xl mx-auto p-6 sm:p-8 space-y-6">
+                <PageHeader
+                    title="Topic Discussions"
+                    description={`${posts.length} question${posts.length === 1 ? "" : "s"}`}
+                    icon={MessageSquare}
+                    breadcrumbs={[
+                        { label: "Dashboard", href: "/dashboard" },
+                        { label: "Discussion", href: "/dashboard/discussion" },
+                        { label: "Topic" },
+                    ]}
+                    actions={
+                        !error ? (
+                            <button
+                                type="button"
+                                onClick={() => setShowCompose(true)}
+                                className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-xl text-sm font-semibold hover:bg-primary/90 transition-colors"
+                            >
+                                <PlusCircle className="h-4 w-4" />
+                                Ask Question
+                            </button>
+                        ) : undefined
+                    }
+                />
 
-                {/* Header */}
-                <div className="flex items-center gap-3">
-                    <div className="p-2.5 bg-primary/10 rounded-xl">
-                        <MessageSquare className="h-6 w-6 text-primary" />
-                    </div>
-                    <div>
-                        <h1 className="text-2xl font-bold text-foreground">Topic Discussions</h1>
-                        <p className="text-muted-foreground text-sm">{posts.length} questions</p>
-                    </div>
-                </div>
-
-                {/* Posts list */}
-                {posts.length === 0 && (
-                    <div className="text-center py-16 text-muted-foreground">
-                        <MessageSquare className="h-10 w-10 mx-auto mb-3 opacity-30" />
-                        <p className="font-medium">No questions yet.</p>
-                        <p className="text-sm">Be the first to ask one!</p>
+                {error && (
+                    <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive flex items-center gap-2">
+                        <AlertCircle className="h-4 w-4 shrink-0" />
+                        {error}
                     </div>
                 )}
 
+                {loading ? (
+                    <div className="flex items-center justify-center min-h-[40vh]">
+                        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                    </div>
+                ) : posts.length === 0 && !error ? (
+                    <EmptyState
+                        icon={MessageSquare}
+                        title="No questions yet"
+                        description="Be the first to ask a question about this topic."
+                    />
+                ) : null}
+
+                {!loading && !error && (
                 <div className="space-y-3">
                     {posts.map((post) => (
                         <div
                             key={post.id}
-                            className={`bg-card border border-border rounded-2xl p-5 transition-all hover:border-primary/30 ${post.isPinned ? "ring-1 ring-primary/20 bg-primary/[0.01]" : ""
+                            className={`bg-card border border-border rounded-2xl p-5 transition-all hover:border-primary/30 ${post.isPinned ? "ring-1 ring-primary/20 bg-primary/[0.02]" : ""
                                 }`}
                         >
                             <div className="flex items-start gap-3">
-                                {/* Vote */}
                                 <button
+                                    type="button"
                                     onClick={() => handleUpvote(post.id)}
                                     className="flex flex-col items-center gap-0.5 text-muted-foreground hover:text-primary transition-colors shrink-0 pt-0.5"
                                 >
@@ -243,14 +245,14 @@ export default function TopicDiscussionPage() {
                                 <div className="flex-1 min-w-0">
                                     <div className="flex items-center gap-2 mb-1 flex-wrap">
                                         {post.isPinned && (
-                                            <span className="flex items-center gap-1 text-[10px] bg-primary/10 text-primary px-2 py-0.5 rounded-full font-bold">
+                                            <StatusBadge tone="info">
                                                 <Pin className="h-2.5 w-2.5" /> Pinned
-                                            </span>
+                                            </StatusBadge>
                                         )}
                                         {post.status === "RESOLVED" && (
-                                            <span className="flex items-center gap-1 text-[10px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full font-bold">
+                                            <StatusBadge tone="success">
                                                 <CheckCircle2 className="h-2.5 w-2.5" /> Resolved
-                                            </span>
+                                            </StatusBadge>
                                         )}
                                     </div>
 
@@ -274,7 +276,7 @@ export default function TopicDiscussionPage() {
                                             )}
                                         </span>
                                         <span className="text-xs text-muted-foreground">
-                                            <TimeAgo date={post.createdAt} />
+                                            <FormatDate date={post.createdAt} />
                                         </span>
                                         <span className="flex items-center gap-1 text-xs text-muted-foreground">
                                             <MessageSquare className="h-3 w-3" />
@@ -282,6 +284,7 @@ export default function TopicDiscussionPage() {
                                         </span>
                                         {isTeacher && (
                                             <button
+                                                type="button"
                                                 onClick={() => handlePin(post.id)}
                                                 className={`ml-auto text-[11px] flex items-center gap-1 px-2 py-0.5 rounded-lg transition-colors ${post.isPinned
                                                         ? "bg-primary/10 text-primary"
@@ -298,7 +301,8 @@ export default function TopicDiscussionPage() {
                         </div>
                     ))}
                 </div>
+                )}
             </div>
-        </>
+        </MainLayout>
     );
 }

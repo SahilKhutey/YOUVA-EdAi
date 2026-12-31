@@ -1,8 +1,12 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
+import MainLayout from "@/app/components/MainLayout";
+import { PageHeader } from "@/components/ui/page-header";
+import { EmptyState } from "@/components/ui/empty-state";
 import { useAuth } from "@/context/AuthContext";
 import api from "@/lib/axios";
+import { getApiErrorMessage } from "@/lib/api-error.mjs";
 import Link from "next/link";
 import {
     MessageSquare,
@@ -40,19 +44,28 @@ export default function DiscussionHomePage() {
     const [subjects, setSubjects] = useState<SubjectWithTopics[]>([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState("");
+    const [error, setError] = useState<string | null>(null);
 
-    const fetchHome = useCallback(async () => {
-        try {
-            const res = await api.get("/forum/home");
-            setSubjects(res.data);
-        } catch (e) {
-            console.error(e);
-        } finally {
-            setLoading(false);
-        }
-    }, []);
-
-    useEffect(() => { if (user) fetchHome(); }, [user, fetchHome]);
+    useEffect(() => {
+        if (!user) return;
+        let cancelled = false;
+        api.get<SubjectWithTopics[]>("/forum/home")
+            .then((res) => {
+                if (!cancelled) {
+                    setSubjects(res.data || []);
+                    setError(null);
+                }
+            })
+            .catch((err) => {
+                if (!cancelled) setError(getApiErrorMessage(err, "Discussion forum is currently unavailable."));
+            })
+            .finally(() => {
+                if (!cancelled) setLoading(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [user]);
 
     const filtered = subjects
         .map((s) => ({
@@ -68,52 +81,58 @@ export default function DiscussionHomePage() {
         0,
     );
 
-    if (loading) {
-        return (
-            <div className="flex items-center justify-center min-h-[60vh]">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            </div>
-        );
-    }
-
     return (
-        <div className="max-w-5xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center gap-4 justify-between">
-                <div className="flex items-center gap-3">
-                    <div className="p-3 bg-primary/10 rounded-xl">
-                        <MessageSquare className="h-8 w-8 text-primary" />
+        <MainLayout>
+        <div className="max-w-5xl mx-auto p-6 sm:p-8 space-y-8">
+            <PageHeader
+                title="Discussion Forum"
+                description={`${totalPosts} posts across ${subjects.length} subjects`}
+                icon={MessageSquare}
+                breadcrumbs={[
+                    { label: "Dashboard", href: "/dashboard" },
+                    { label: "Discussion" },
+                ]}
+                actions={
+                    <div className="relative w-full sm:w-64">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <input
+                            type="text"
+                            placeholder="Search topics…"
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            className="w-full pl-9 pr-4 py-2 bg-card border border-border rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 transition"
+                        />
                     </div>
-                    <div>
-                        <h1 className="text-3xl font-bold text-foreground">Discussion Forum</h1>
-                        <p className="text-muted-foreground text-sm">
-                            {totalPosts} posts across {subjects.length} subjects
-                        </p>
-                    </div>
-                </div>
+                }
+            />
 
-                {/* Search */}
-                <div className="relative w-full sm:w-64">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <input
-                        type="text"
-                        placeholder="Search topics…"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        className="w-full pl-9 pr-4 py-2 bg-muted/50 border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 transition"
-                    />
+            {loading ? (
+                <div className="flex items-center justify-center min-h-[40vh]">
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
                 </div>
-            </div>
+            ) : error ? (
+                <EmptyState
+                    icon={MessageSquare}
+                    title="Discussion Forum unavailable"
+                    description={error}
+                    action={
+                        <Link
+                            href="/dashboard"
+                            className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90"
+                        >
+                            Back to Dashboard
+                        </Link>
+                    }
+                />
+            ) : filtered.length === 0 ? (
+                <EmptyState
+                    icon={MessageSquare}
+                    title="No topics match"
+                    description="Try clearing your search or check back once topics are added."
+                />
+            ) : null}
 
-            {/* Subject → Topics grid */}
-            {filtered.length === 0 && (
-                <div className="text-center py-16 text-muted-foreground">
-                    <MessageSquare className="h-10 w-10 mx-auto mb-3 opacity-30" />
-                    <p>No topics match your search.</p>
-                </div>
-            )}
-
-            {filtered.map((subject) => (
+            {!loading && !error && filtered.map((subject) => (
                 <div key={subject.id} className="space-y-3">
                     {/* Subject header */}
                     <div className="flex items-center gap-2">
@@ -151,5 +170,6 @@ export default function DiscussionHomePage() {
                 </div>
             ))}
         </div>
+        </MainLayout>
     );
 }

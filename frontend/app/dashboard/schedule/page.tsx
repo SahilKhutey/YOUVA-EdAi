@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
+import MainLayout from "@/app/components/MainLayout";
+import { PageHeader } from "@/components/ui/page-header";
 import { useAuth } from "@/context/AuthContext";
 import api from "@/lib/axios";
 import {
@@ -238,28 +240,32 @@ export default function SchedulePage() {
     const [showModal, setShowModal] = useState(false);
     const [modalData, setModalData] = useState<{ title: string; topicId: string } | undefined>();
 
-    const fetchData = useCallback(async () => {
-        try {
-            const [sessionsRes, subjectsRes, suggestionsRes, heatmapRes] = await Promise.all([
-                api.get("/schedule"),
-                api.get("/subjects"),
-                api.get("/revision/schedule"),
-                api.get("/analytics/heatmap"),
-            ]);
-            setSessions(sessionsRes.data);
-            setSubjects(subjectsRes.data);
-            setSuggestions(suggestionsRes.data || []);
-            setHeatmapData(heatmapRes.data || []);
-        } catch (e) {
-            console.error(e);
-        } finally {
-            setLoading(false);
-        }
-    }, []);
-
     useEffect(() => {
-        if (user) fetchData();
-    }, [user, fetchData]);
+        if (!user) return;
+        let cancelled = false;
+        Promise.all([
+            api.get("/schedule"),
+            api.get("/subjects"),
+            api.get("/revision/schedule"),
+            api.get("/analytics/heatmap"),
+        ])
+            .then(([sessionsRes, subjectsRes, suggestionsRes, heatmapRes]) => {
+                if (cancelled) return;
+                setSessions(sessionsRes.data);
+                setSubjects(subjectsRes.data);
+                setSuggestions(suggestionsRes.data || []);
+                setHeatmapData(heatmapRes.data || []);
+            })
+            .catch((e) => {
+                console.error(e);
+            })
+            .finally(() => {
+                if (!cancelled) setLoading(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [user]);
 
     const daysInMonth = getDaysInMonth(viewYear, viewMonth);
     const firstDay = getFirstDayOfMonth(viewYear, viewMonth);
@@ -298,14 +304,16 @@ export default function SchedulePage() {
 
     if (loading) {
         return (
-            <div className="flex items-center justify-center min-h-[60vh]">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            </div>
+            <MainLayout>
+                <div className="flex items-center justify-center min-h-[60vh]">
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                </div>
+            </MainLayout>
         );
     }
 
     return (
-        <>
+        <MainLayout>
             {showModal && (
                 <AddSessionModal
                     subjects={subjects}
@@ -316,20 +324,16 @@ export default function SchedulePage() {
                 />
             )}
 
-            <div className="max-w-6xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                        <div className="p-3 bg-primary/10 rounded-xl">
-                            <Calendar className="h-8 w-8 text-primary" />
-                        </div>
-                        <div>
-                            <h1 className="text-3xl font-bold text-foreground">Study Schedule</h1>
-                            <p className="text-muted-foreground text-sm">
-                                {sessions.filter((s) => !s.isCompleted).length} upcoming sessions
-                            </p>
-                        </div>
-                    </div>
-                </div>
+            <div className="max-w-6xl mx-auto p-6 sm:p-8 space-y-8">
+                <PageHeader
+                    title="Study Schedule"
+                    description={`${sessions.filter((s) => !s.isCompleted).length} upcoming sessions`}
+                    icon={Calendar}
+                    breadcrumbs={[
+                        { label: "Dashboard", href: "/dashboard" },
+                        { label: "Schedule" },
+                    ]}
+                />
 
                 {/* Heatmap Section */}
                 <ActivityHeatmap data={heatmapData} />
@@ -393,7 +397,7 @@ export default function SchedulePage() {
                                         {i + 1}
                                         <div className="absolute bottom-1.5 flex gap-0.5">
                                             {daySessions.some(s => !s.isCompleted) && (
-                                                <div className={cn("h-1 w-1 rounded-full", isSelected ? "bg-white" : "bg-primary")} />
+                                                <div className={cn("h-1 w-1 rounded-full", isSelected ? "bg-primary-foreground" : "bg-primary")} />
                                             )}
                                             {daySuggestions.length > 0 && (
                                                 <div className={cn("h-1 w-1 rounded-full", isSelected ? "bg-amber-100" : "bg-amber-500")} />
@@ -499,24 +503,24 @@ export default function SchedulePage() {
                         </div>
 
                         {/* Suggested Revisions */}
-                        <div className="bg-gradient-to-br from-amber-500/10 to-orange-500/10 border border-amber-200 rounded-2xl overflow-hidden p-5 shadow-sm">
+                        <div className="bg-amber-500/10 border border-amber-500/25 rounded-2xl overflow-hidden p-5 shadow-sm">
                             <div className="flex items-center gap-2 mb-4">
                                 <Sparkles className="h-4 w-4 text-amber-500" />
-                                <h3 className="font-bold text-sm text-foreground">AI Review Suggestions</h3>
+                                <h3 className="font-bold text-sm text-foreground">Review Suggestions</h3>
                             </div>
 
                             {selectedDaySuggestions.length === 0 ? (
                                 <p className="text-xs text-muted-foreground italic">
-                                    No revisions predicted for this date.
+                                    No revisions scheduled for this date.
                                 </p>
                             ) : (
                                 <div className="space-y-3">
                                     {selectedDaySuggestions.map((rev: RevisionSuggestion) => (
-                                        <div key={rev.topicId} className="bg-white/50 dark:bg-black/20 border border-amber-100 rounded-xl p-3">
+                                        <div key={rev.topicId} className="bg-card border border-amber-500/20 rounded-xl p-3">
                                             <p className="text-xs font-bold text-foreground">{rev.topicTitle}</p>
                                             <p className="text-[10px] text-muted-foreground mt-0.5">{rev.subjectName}</p>
                                             <div className="mt-3 flex items-center justify-between">
-                                                <div className="text-[10px] font-bold text-amber-600 uppercase">
+                                                <div className="text-[10px] font-bold text-amber-700 dark:text-amber-300 uppercase">
                                                     Mastery: {rev.masteryLevel}%
                                                 </div>
                                                 <button
@@ -541,6 +545,6 @@ export default function SchedulePage() {
                     </div>
                 </div>
             </div>
-        </>
+        </MainLayout>
     );
 }

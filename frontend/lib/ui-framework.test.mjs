@@ -108,31 +108,36 @@ test("shared UI primitives provide required accessibility semantics", () => {
   assert.equal(hero.includes("<main"), false, "HeroSection must not nest a second <main> inside app/page.tsx");
 });
 
-test("upgraded MVP screens stay free of browser confirm/alert, hardcoded fake metrics, and light-only shells", () => {
-  const mvpScreens = [
-    "app/page.tsx",
-    "app/components/HeroSection.tsx",
-    "app/components/FeaturesSection.tsx",
-    "app/components/dashboard/ProgressCard.tsx",
-    "app/dashboard/subjects/page.tsx",
-    "app/dashboard/subjects/[id]/page.tsx",
-    "app/dashboard/mock-tests/page.tsx",
-    "app/dashboard/sessions/page.tsx",
-    "app/dashboard/weak-topics/page.tsx",
-    "app/dashboard/practice/[topicId]/page.tsx",
-    "app/dashboard/teacher/announcements/page.tsx",
-    "app/dashboard/teacher/classes/page.tsx",
-    "app/dashboard/teacher/analytics/page.tsx",
-    "app/dashboard/teacher/analytics/student/[id]/page.tsx",
-    "app/dashboard/teacher/question-bank/page.tsx",
-    "app/dashboard/teacher/pilot-report/page.tsx",
+test("all 44 app pages stay free of alert/confirm dialogs, light-only shells, and dead dashboard redirects", () => {
+  const allPages = [];
+  function walk(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name === "page.tsx") allPages.push(full);
+    }
+  }
+  walk(path.join(frontendRoot, "app"));
+  assert.ok(allPages.length >= 44, `Expected at least 44 pages, found ${allPages.length}`);
+
+  const deadTargets = [
+    "'/dashboard/teacher/sessions'",
+    '"/dashboard/teacher/sessions"',
+    "'/dashboard/student'",
+    '"/dashboard/student"',
+    "'/dashboard/teacher'",
+    '"/dashboard/teacher"',
   ];
 
-  for (const rel of mvpScreens) {
-    const src = read(rel);
+  for (const full of allPages) {
+    const rel = path.relative(frontendRoot, full).split(path.sep).join("/");
+    const src = fs.readFileSync(full, "utf8");
     assert.equal(/\bwindow\.confirm\s*\(/.test(src), false, `Found window.confirm in ${rel}`);
     assert.equal(/(?<![\w.])alert\s*\(/.test(src), false, `Found alert() in ${rel}`);
-    assert.equal(/\bbg-white\b|\bbg-gray-50\b/.test(src), false, `Found light-only surface class in ${rel}`);
+    assert.equal(/\bbg-white\b|\bbg-gray-50\b|\bbg-gray-100\b/.test(src), false, `Found light-only surface class in ${rel}`);
+    for (const dead of deadTargets) {
+      assert.equal(src.includes(dead), false, `Found dead route link ${dead} in ${rel}`);
+    }
   }
 
   const progressCard = read("app/components/dashboard/ProgressCard.tsx");
@@ -149,6 +154,10 @@ test("upgraded MVP screens stay free of browser confirm/alert, hardcoded fake me
     "app/dashboard/teacher/analytics/student/[id]/page.tsx",
     "app/dashboard/teacher/question-bank/page.tsx",
     "app/dashboard/teacher/pilot-report/page.tsx",
+    "app/dashboard/teacher/content-gen/page.tsx",
+    "app/dashboard/teacher/content-gen/review/[draftId]/page.tsx",
+    "app/dashboard/teacher/lesson-builder/page.tsx",
+    "app/dashboard/teacher/worksheet-builder/page.tsx",
   ];
   for (const rel of teacherScreens) {
     const src = read(rel);

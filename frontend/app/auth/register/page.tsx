@@ -4,6 +4,7 @@ import { useAuth } from "@/context/AuthContext";
 import Link from "next/link";
 import { Sparkles } from "lucide-react";
 import { demoLoginsEnabled } from "@/lib/features.mjs";
+import ThemeToggle from "@/app/components/ThemeToggle";
 
 export default function RegisterPage() {
   const { register, login } = useAuth();
@@ -44,147 +45,147 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen w-full flex bg-white font-sans text-slate-900">
-      {/* Left Side - Branding (Google Devs Style) */}
-      <div className="hidden lg:flex w-1/2 bg-[#F8F9FA] relative flex-col justify-between p-16 border-r border-slate-200">
+    <div className="min-h-screen w-full flex bg-background font-sans text-foreground">
+      {/* Left Side - Branding */}
+      <div className="hidden lg:flex w-1/2 bg-card relative flex-col justify-between p-16 border-r border-border">
         <div className="relative z-10">
-          <div className="flex items-center gap-3 mb-12">
-            <div className="w-10 h-10 rounded-lg bg-[#1a73e8] flex items-center justify-center shadow-sm">
-              <Sparkles className="w-6 h-6 text-white" />
+          <Link href="/" className="inline-flex items-center gap-3 mb-12 group">
+            <div className="w-10 h-10 rounded-lg bg-primary flex items-center justify-center shadow-sm">
+              <Sparkles className="w-6 h-6 text-primary-foreground" />
             </div>
-            <span className="text-2xl font-medium tracking-tight text-slate-800">
-              Youva-EdAi
+            <span className="text-2xl font-semibold tracking-tight text-foreground group-hover:text-primary transition-colors">
+              Youva EdAi
             </span>
-          </div>
+          </Link>
 
-          <div className="max-w-md space-y-8">
-            <h1 className="text-5xl font-medium tracking-tight text-slate-900 leading-[1.1]">
-              Join the <br />
-              <span className="text-[#1a73e8]">future of learning</span>
+          <div className="max-w-md space-y-6">
+            <h1 className="text-5xl font-semibold tracking-tight text-foreground leading-[1.1]">
+              Start practicing <br />
+              <span className="text-primary">at your own pace</span>
             </h1>
-            <p className="text-lg text-slate-600 leading-relaxed font-light">
-              Create an account to access personalized AI tutoring, real-time
-              analytics, and a world of knowledge at your fingertips.
+            <p className="text-lg text-muted-foreground leading-relaxed">
+              Create a student account to practice teacher-reviewed questions with clear
+              explanations and consent-aware privacy controls.
             </p>
           </div>
         </div>
 
-        <div className="relative z-10 flex gap-6 text-sm text-slate-500 font-medium">
-          <span>© 2026 Youva-EdAi Inc.</span>
-          <a href="#" className="hover:text-[#1a73e8]">
-            Privacy
-          </a>
-          <a href="#" className="hover:text-[#1a73e8]">
-            Terms
-          </a>
+        <div className="relative z-10 flex items-center gap-6 text-sm text-muted-foreground">
+          <span>© 2026 Youva EdAi</span>
+          <Link href="/" className="hover:text-primary transition-colors">
+            Home
+          </Link>
+          <Link href="/#features" className="hover:text-primary transition-colors">
+            Features
+          </Link>
         </div>
       </div>
 
       {/* Right Side - Register Form */}
-      <div className="w-full lg:w-1/2 flex flex-col items-center justify-center p-8 bg-[#E2E8F0]">
-        <div className="w-[400px] max-w-full space-y-8 p-10 clay-card">
+      <div className="relative w-full lg:w-1/2 flex flex-col items-center justify-center p-6 sm:p-8 bg-background">
+        <div className="absolute top-4 right-4 flex items-center gap-2">
+          <Link href="/" className="lg:hidden text-xs font-medium text-muted-foreground hover:text-foreground">
+            Home
+          </Link>
+          <ThemeToggle />
+        </div>
+
+        <div className="w-[400px] max-w-full space-y-7 p-8 sm:p-10 clay-card">
           <div className="text-center">
-            <h2 className="text-2xl font-medium text-slate-900">
+            <h2 className="text-2xl font-semibold text-foreground">
               Create account
             </h2>
-            <p className="mt-2 text-base text-slate-600">
-              to get started with Youva-EdAi
+            <p className="mt-2 text-sm text-muted-foreground">
+              to get started with Youva EdAi
             </p>
           </div>
 
           {error && (
-            <div className="p-4 rounded-[4px] bg-red-50 text-red-600 text-sm font-medium border border-red-100 flex items-start gap-2">
-              <span className="mt-0.5">⚠️</span>
+            <div
+              role="alert"
+              className="p-3.5 rounded-xl bg-destructive/10 text-destructive text-sm font-medium border border-destructive/30"
+            >
               {error}
             </div>
           )}
 
-          <form onSubmit={handleRegister} className="space-y-6">
-            <div className="space-y-5">
-              <div className="relative group">
+          <form onSubmit={handleRegister} className="space-y-5">
+            <div className="space-y-4">
+              <div>
+                <label htmlFor="name" className="block text-xs font-medium text-foreground mb-1.5">
+                  Full name (optional)
+                </label>
                 <input
                   id="name"
                   type="text"
                   maxLength={100}
-                  className="peer w-full h-[54px] px-4 clay-input text-base text-slate-900 placeholder-transparent focus:outline-none"
-                  placeholder="Full name"
+                  autoComplete="name"
+                  className="w-full h-12 px-4 clay-input text-sm focus:outline-none"
+                  placeholder="Alex Student"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                 />
-                <label
-                  htmlFor="name"
-                  className="absolute left-4 top-4 text-slate-500 transition-all pointer-events-none peer-placeholder-shown:text-base peer-placeholder-shown:top-4 peer-focus:-translate-y-6 peer-focus:text-xs peer-focus:text-[#1a73e8]"
-                >
-                  Full name (optional)
-                </label>
               </div>
 
-              <div className="relative group">
+              <div>
+                <label htmlFor="email" className="block text-xs font-medium text-foreground mb-1.5">
+                  Email
+                </label>
                 <input
                   id="email"
                   type="email"
                   required
-                  className="peer w-full h-[54px] px-4 clay-input text-base text-slate-900 placeholder-transparent focus:outline-none"
-                  placeholder="Email"
+                  autoComplete="email"
+                  className="w-full h-12 px-4 clay-input text-sm focus:outline-none"
+                  placeholder="you@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                 />
-                <label
-                  htmlFor="email"
-                  className="absolute left-4 top-4 text-slate-500 transition-all pointer-events-none peer-placeholder-shown:text-base peer-placeholder-shown:top-4 peer-focus:-translate-y-6 peer-focus:text-xs peer-focus:text-[#1a73e8]"
-                >
-                  Email
-                </label>
               </div>
 
-              <div className="relative group">
+              <div>
+                <label htmlFor="password" className="block text-xs font-medium text-foreground mb-1.5">
+                  Password (8+ characters)
+                </label>
                 <input
                   id="password"
                   type="password"
                   required
                   minLength={8}
                   maxLength={72}
-                  className="peer w-full h-[54px] px-4 clay-input text-base text-slate-900 placeholder-transparent focus:outline-none"
-                  placeholder="Password"
+                  autoComplete="new-password"
+                  className="w-full h-12 px-4 clay-input text-sm focus:outline-none"
+                  placeholder="At least 8 characters"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
-                <label
-                  htmlFor="password"
-                  className="absolute left-4 top-4 text-slate-500 transition-all pointer-events-none peer-placeholder-shown:text-base peer-placeholder-shown:top-4 peer-focus:-translate-y-6 peer-focus:text-xs peer-focus:text-[#1a73e8]"
-                >
-                  Password (8+ characters)
-                </label>
               </div>
 
-              <div className="relative group">
+              <div>
+                <label htmlFor="gradeLevel" className="block text-xs font-medium text-foreground mb-1.5">
+                  Grade level (optional)
+                </label>
                 <input
                   id="gradeLevel"
                   type="text"
                   maxLength={20}
-                  className="peer w-full h-[54px] px-4 clay-input text-base text-slate-900 placeholder-transparent focus:outline-none"
-                  placeholder="Grade"
+                  className="w-full h-12 px-4 clay-input text-sm focus:outline-none"
+                  placeholder="e.g. 8"
                   value={gradeLevel}
                   onChange={(e) => setGradeLevel(e.target.value)}
                 />
-                <label
-                  htmlFor="gradeLevel"
-                  className="absolute left-4 top-4 text-slate-500 transition-all pointer-events-none peer-placeholder-shown:text-base peer-placeholder-shown:top-4 peer-focus:-translate-y-6 peer-focus:text-xs peer-focus:text-[#1a73e8]"
-                >
-                  Grade level (optional)
-                </label>
               </div>
 
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-foreground">
                 Public sign-up creates student accounts only. Teacher and admin accounts are created by the administrator.
               </p>
             </div>
 
-            <div className="flex flex-col gap-4 pt-4">
-              <div className="flex justify-between items-center w-full">
+            <div className="flex flex-col gap-4 pt-2">
+              <div className="flex justify-between items-center w-full gap-3">
                 <Link
                   href="/auth/login"
-                  className="text-sm font-medium text-[#1a73e8] hover:text-[#1557b0] py-2 px-1"
+                  className="text-sm font-medium text-primary hover:underline py-2 px-1"
                 >
                   Sign in instead
                 </Link>
@@ -192,7 +193,7 @@ export default function RegisterPage() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="flex items-center justify-center px-8 py-3 h-[44px] clay-btn text-sm font-medium focus:outline-none disabled:opacity-70 disabled:cursor-not-allowed"
+                  className="flex items-center justify-center px-7 py-2.5 h-11 clay-btn text-sm font-semibold focus:outline-none disabled:opacity-70 disabled:cursor-not-allowed"
                 >
                   {loading ? "Creating account..." : "Create account"}
                 </button>
@@ -200,17 +201,16 @@ export default function RegisterPage() {
 
               {showDemos && (
                 <>
-                  {/* Demo Section (opt-in only via NEXT_PUBLIC_SHOW_DEMO_LOGINS=true) */}
                   <div className="relative mt-2">
                     <div className="absolute inset-0 flex items-center">
-                      <div className="w-full border-t border-slate-200"></div>
+                      <div className="w-full border-t border-border"></div>
                     </div>
                     <div className="relative flex justify-center text-xs">
-                      <span className="bg-white px-2 text-slate-500">Or try a demo</span>
+                      <span className="bg-card px-2 text-muted-foreground">Or try a demo</span>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3 mt-2">
+                  <div className="grid grid-cols-2 gap-3 mt-1">
                     <button
                       type="button"
                       disabled={loading}
@@ -223,7 +223,7 @@ export default function RegisterPage() {
                           setLoading(false);
                         }
                       }}
-                      className="flex items-center justify-center h-[44px] px-4 font-medium text-slate-700 bg-[#E2E8F0] clay-btn focus:outline-none focus:ring-2 focus:ring-[#1a73e8]/20"
+                      className="flex items-center justify-center h-10 px-4 rounded-xl border border-border bg-muted text-sm font-medium text-foreground hover:bg-muted/80"
                     >
                       Demo Student
                     </button>
@@ -239,7 +239,7 @@ export default function RegisterPage() {
                           setLoading(false);
                         }
                       }}
-                      className="flex items-center justify-center h-[44px] px-4 font-medium text-slate-700 bg-[#E2E8F0] clay-btn focus:outline-none focus:ring-2 focus:ring-[#1a73e8]/20"
+                      className="flex items-center justify-center h-10 px-4 rounded-xl border border-border bg-muted text-sm font-medium text-foreground hover:bg-muted/80"
                     >
                       Demo Teacher
                     </button>
