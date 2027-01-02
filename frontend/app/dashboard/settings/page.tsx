@@ -8,51 +8,65 @@ import MainLayout from "@/app/components/MainLayout";
 import {
   User,
   Settings as SettingsIcon,
-  Bell,
   Moon,
   Sun,
   Monitor,
   Shield,
+  ShieldCheck,
+  ShieldAlert,
   Lock,
   LogOut,
   Save,
   Loader2,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-type Tab = "profile" | "appearance" | "notifications" | "security";
+type Tab = "profile" | "appearance" | "security";
+
+interface ConsentStatus {
+  enforcementEnabled: boolean;
+  active: boolean;
+  signedAt: string | null;
+  formVersion: string | null;
+}
+
+function formatError(err: unknown, fallback: string): string {
+  const msg = (err as { response?: { data?: { message?: string | string[] } } })?.response?.data?.message;
+  if (Array.isArray(msg)) return msg.join(" ");
+  return msg || fallback;
+}
 
 export default function SettingsPage() {
-  const { user, logout } = useAuth();
+  const { user, logout, refreshUser } = useAuth();
   const { theme, setTheme } = useTheme();
 
   const [activeTab, setActiveTab] = useState<Tab>("profile");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [consent, setConsent] = useState<ConsentStatus | null>(null);
 
-  // Form states
-  const [profileForm, setProfileForm] = useState({
-    name: user?.name || "",
-    gradeLevel: user?.gradeLevel || "",
-    cognitiveLevel: user?.cognitiveLevel || "TEEN",
-  });
-
-  const [passwordForm, setPasswordForm] = useState({
-    currentPassword: "",
-    newPassword: "",
-    confirmPassword: "",
-  });
+  const [name, setName] = useState(user?.name || "");
+  const [gradeLevel, setGradeLevel] = useState(user?.gradeLevel || "");
+  const [cognitiveLevel, setCognitiveLevel] = useState(user?.cognitiveLevel || "TEEN");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
 
   useEffect(() => {
-    if (user) {
-      setProfileForm({
-        name: user.name || "",
-        gradeLevel: user.gradeLevel || "",
-        cognitiveLevel: user.cognitiveLevel || "TEEN",
+    if (!user || user.role !== "STUDENT") return;
+    let cancelled = false;
+    api
+      .get<ConsentStatus>("/consent/me")
+      .then((res) => {
+        if (!cancelled) setConsent(res.data);
+      })
+      .catch(() => {
+        if (!cancelled) setConsent(null);
       });
-    }
+    return () => {
+      cancelled = true;
+    };
   }, [user]);
 
   const handleUpdateProfile = async (e: React.FormEvent) => {
@@ -60,10 +74,15 @@ export default function SettingsPage() {
     setLoading(true);
     setMessage(null);
     try {
-      await api.patch("/users/profile", profileForm);
-      setMessage({ type: "success", text: "Profile updated successfully!" });
-    } catch (err: any) {
-      setMessage({ type: "error", text: err.response?.data?.message || "Failed to update profile" });
+      await api.patch("/users/profile", {
+        name: name.trim(),
+        gradeLevel: gradeLevel.trim(),
+        cognitiveLevel,
+      });
+      await refreshUser();
+      setMessage({ type: "success", text: "Profile updated successfully." });
+    } catch (err) {
+      setMessage({ type: "error", text: formatError(err, "Failed to update profile.") });
     } finally {
       setLoading(false);
     }
@@ -71,18 +90,23 @@ export default function SettingsPage() {
 
   const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
-      setMessage({ type: "error", text: "New passwords do not match" });
+    if (newPassword.length < 8 || newPassword.length > 72) {
+      setMessage({ type: "error", text: "Password must be between 8 and 72 characters." });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setMessage({ type: "error", text: "New passwords do not match." });
       return;
     }
     setLoading(true);
     setMessage(null);
     try {
-      await api.patch("/users/profile", { password: passwordForm.newPassword });
-      setMessage({ type: "success", text: "Password updated successfully!" });
-      setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
-    } catch (err: any) {
-      setMessage({ type: "error", text: err.response?.data?.message || "Failed to update password" });
+      await api.patch("/users/profile", { password: newPassword });
+      setMessage({ type: "success", text: "Password updated successfully." });
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (err) {
+      setMessage({ type: "error", text: formatError(err, "Failed to update password.") });
     } finally {
       setLoading(false);
     }
@@ -106,17 +130,19 @@ export default function SettingsPage() {
           {[
             { id: "profile", label: "Profile", icon: User },
             { id: "appearance", label: "Appearance", icon: Moon },
-            { id: "notifications", label: "Notifications", icon: Bell },
-            { id: "security", label: "Security", icon: Shield },
+            { id: "security", label: "Security & Consent", icon: Shield },
           ].map((tab) => (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id as Tab)}
+              onClick={() => {
+                setMessage(null);
+                setActiveTab(tab.id as Tab);
+              }}
               className={cn(
                 "w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all text-left",
                 activeTab === tab.id
                   ? "bg-primary text-primary-foreground shadow-md"
-                  : "text-muted-foreground hover:bg-muted"
+                  : "text-muted-foreground hover:bg-muted",
               )}
             >
               <tab.icon className="h-4 w-4" />
@@ -137,56 +163,69 @@ export default function SettingsPage() {
         {/* Content Area */}
         <div className="flex-1 bg-card border border-border rounded-3xl p-6 md:p-8 shadow-sm h-fit">
           {message && (
-            <div className={cn(
-              "flex items-center gap-3 p-4 rounded-2xl mb-6 text-sm",
-              message.type === "success" ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-destructive/10 text-destructive"
-            )}>
-              {message.type === "success" ? <CheckCircle2 className="h-4 w-4" /> : <AlertCircle className="h-4 w-4" />}
+            <div
+              role={message.type === "error" ? "alert" : "status"}
+              className={cn(
+                "flex items-center gap-3 p-4 rounded-2xl mb-6 text-sm",
+                message.type === "success"
+                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                  : "bg-destructive/10 text-destructive",
+              )}
+            >
+              {message.type === "success" ? (
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+              ) : (
+                <AlertCircle className="h-4 w-4 shrink-0" />
+              )}
               {message.text}
             </div>
           )}
 
           {activeTab === "profile" && (
-            <form onSubmit={handleUpdateProfile} className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
+            <form onSubmit={handleUpdateProfile} className="space-y-6">
               <div className="space-y-4">
                 <div className="grid gap-2">
                   <label className="text-sm font-semibold">Full Name</label>
                   <input
                     type="text"
-                    value={profileForm.name}
-                    onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
-                    className="flex h-11 w-full rounded-xl border border-input bg-background px-4 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                    maxLength={100}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder={user?.name || "Your display name"}
+                    className="flex h-11 w-full rounded-xl border border-input bg-background px-4 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   />
                 </div>
                 <div className="grid gap-2">
                   <label className="text-sm font-semibold">Email Address</label>
                   <input
                     type="email"
-                    value={user?.email}
+                    value={user?.email || ""}
                     disabled
                     className="flex h-11 w-full rounded-xl border border-input bg-muted px-4 py-2 text-sm cursor-not-allowed"
                   />
-                  <p className="text-[10px] text-muted-foreground">Email cannot be changed.</p>
+                  <p className="text-[11px] text-muted-foreground">Email cannot be changed.</p>
                 </div>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="grid gap-2">
                     <label className="text-sm font-semibold">Grade Level</label>
                     <select
-                      value={profileForm.gradeLevel}
-                      onChange={(e) => setProfileForm({ ...profileForm, gradeLevel: e.target.value })}
+                      value={gradeLevel}
+                      onChange={(e) => setGradeLevel(e.target.value)}
                       className="flex h-11 w-full rounded-xl border border-input bg-background px-4 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <option value="">Select Grade</option>
                       {[6, 7, 8, 9, 10, 11, 12].map((g) => (
-                        <option key={g} value={g.toString()}>Grade {g}</option>
+                        <option key={g} value={g.toString()}>
+                          Grade {g}
+                        </option>
                       ))}
                     </select>
                   </div>
                   <div className="grid gap-2">
-                    <label className="text-sm font-semibold">Cognitive Level</label>
+                    <label className="text-sm font-semibold">Level</label>
                     <select
-                      value={profileForm.cognitiveLevel}
-                      onChange={(e) => setProfileForm({ ...profileForm, cognitiveLevel: e.target.value })}
+                      value={cognitiveLevel}
+                      onChange={(e) => setCognitiveLevel(e.target.value)}
                       className="flex h-11 w-full rounded-xl border border-input bg-background px-4 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <option value="CHILD">Child (Simplified)</option>
@@ -208,84 +247,45 @@ export default function SettingsPage() {
           )}
 
           {activeTab === "appearance" && (
-            <div className="space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-300">
-              <div className="space-y-4">
-                <h3 className="font-semibold text-lg">Theme</h3>
-                <div className="grid grid-cols-3 gap-3">
-                  <button
-                    onClick={() => setTheme("light")}
-                    className={cn(
-                      "flex flex-col items-center justify-center gap-3 p-4 rounded-2xl border transition-all",
-                      theme === "light" ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border hover:bg-muted"
-                    )}
-                  >
-                    <Sun className={cn("h-6 w-6", theme === "light" ? "text-primary" : "text-muted-foreground")} />
-                    <span className="text-xs font-medium">Light</span>
-                  </button>
-                  <button
-                    onClick={() => setTheme("dark")}
-                    className={cn(
-                      "flex flex-col items-center justify-center gap-3 p-4 rounded-2xl border transition-all",
-                      theme === "dark" ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border hover:bg-muted"
-                    )}
-                  >
-                    <Moon className={cn("h-6 w-6", theme === "dark" ? "text-primary" : "text-muted-foreground")} />
-                    <span className="text-xs font-medium">Dark</span>
-                  </button>
-                  <button
-                    onClick={() => setTheme("system")}
-                    className={cn(
-                      "flex flex-col items-center justify-center gap-3 p-4 rounded-2xl border transition-all",
-                      theme === "system" ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border hover:bg-muted"
-                    )}
-                  >
-                    <Monitor className={cn("h-6 w-6", theme === "system" ? "text-primary" : "text-muted-foreground")} />
-                    <span className="text-xs font-medium">System</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="space-y-4">
-                <h3 className="font-semibold text-lg">Interface</h3>
-                <div className="flex items-center justify-between p-4 bg-muted/30 rounded-2xl">
-                  <div>
-                    <p className="text-sm font-medium">Dynamic Animations</p>
-                    <p className="text-xs text-muted-foreground">Show smooth transitions and micro-animations.</p>
-                  </div>
-                  <div className="h-6 w-11 bg-primary rounded-full relative">
-                    <div className="h-5 w-5 bg-white rounded-full absolute top-0.5 right-0.5" />
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === "notifications" && (
-            <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
-              <div className="space-y-4">
-                <h3 className="font-semibold text-lg">Preferences</h3>
-                {[
-                  { id: "score", title: "Achievement Alerts", desc: "Get notified when you unlock a badge or hit a streak." },
-                  { id: "announce", title: "Class Announcements", desc: "Stay updated with messages from your teachers." },
-                  { id: "goals", title: "Study Goal Reminders", desc: "Get nudge notifications for your weekly targets." },
-                  { id: "system", title: "System Updates", desc: "Occasional news about New features and upgrades." },
-                ].map((item) => (
-                  <div key={item.id} className="flex items-center justify-between p-4 border border-border rounded-2xl">
-                    <div>
-                      <p className="text-sm font-medium">{item.title}</p>
-                      <p className="text-xs text-muted-foreground">{item.desc}</p>
-                    </div>
-                    <div className="h-6 w-11 bg-muted rounded-full relative cursor-pointer">
-                      <div className="h-5 w-5 bg-white rounded-full absolute top-0.5 left-0.5 shadow-sm border border-border" />
-                    </div>
-                  </div>
-                ))}
+            <div className="space-y-4">
+              <h3 className="font-semibold text-lg">Theme</h3>
+              <div className="grid grid-cols-3 gap-3">
+                <button
+                  onClick={() => setTheme("light")}
+                  className={cn(
+                    "flex flex-col items-center justify-center gap-3 p-4 rounded-2xl border transition-all",
+                    theme === "light" ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border hover:bg-muted",
+                  )}
+                >
+                  <Sun className={cn("h-6 w-6", theme === "light" ? "text-primary" : "text-muted-foreground")} />
+                  <span className="text-xs font-medium">Light</span>
+                </button>
+                <button
+                  onClick={() => setTheme("dark")}
+                  className={cn(
+                    "flex flex-col items-center justify-center gap-3 p-4 rounded-2xl border transition-all",
+                    theme === "dark" ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border hover:bg-muted",
+                  )}
+                >
+                  <Moon className={cn("h-6 w-6", theme === "dark" ? "text-primary" : "text-muted-foreground")} />
+                  <span className="text-xs font-medium">Dark</span>
+                </button>
+                <button
+                  onClick={() => setTheme("system")}
+                  className={cn(
+                    "flex flex-col items-center justify-center gap-3 p-4 rounded-2xl border transition-all",
+                    theme === "system" ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border hover:bg-muted",
+                  )}
+                >
+                  <Monitor className={cn("h-6 w-6", theme === "system" ? "text-primary" : "text-muted-foreground")} />
+                  <span className="text-xs font-medium">System</span>
+                </button>
               </div>
             </div>
           )}
 
           {activeTab === "security" && (
-            <div className="space-y-8 animate-in fade-in slide-in-from-bottom-2 duration-300">
+            <div className="space-y-8">
               <form onSubmit={handleUpdatePassword} className="space-y-4">
                 <h3 className="font-semibold text-lg flex items-center gap-2">
                   <Lock className="h-4 w-4" />
@@ -293,11 +293,13 @@ export default function SettingsPage() {
                 </h3>
                 <div className="grid gap-4">
                   <div className="grid gap-2">
-                    <label className="text-sm font-medium">New Password</label>
+                    <label className="text-sm font-medium">New Password (8–72 characters)</label>
                     <input
                       type="password"
-                      value={passwordForm.newPassword}
-                      onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
+                      minLength={8}
+                      maxLength={72}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
                       className="flex h-11 w-full rounded-xl border border-input bg-background px-4 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     />
                   </div>
@@ -305,15 +307,17 @@ export default function SettingsPage() {
                     <label className="text-sm font-medium">Confirm New Password</label>
                     <input
                       type="password"
-                      value={passwordForm.confirmPassword}
-                      onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
+                      minLength={8}
+                      maxLength={72}
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
                       className="flex h-11 w-full rounded-xl border border-input bg-background px-4 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     />
                   </div>
                 </div>
                 <button
                   type="submit"
-                  disabled={loading || !passwordForm.newPassword}
+                  disabled={loading || !newPassword}
                   className="w-full flex items-center justify-center gap-2 h-11 bg-primary text-primary-foreground font-semibold rounded-xl hover:bg-primary/90 transition-all disabled:opacity-50"
                 >
                   {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Shield className="h-4 w-4" />}
@@ -321,11 +325,34 @@ export default function SettingsPage() {
                 </button>
               </form>
 
-              <div className="pt-6 border-t border-border">
-                <p className="text-sm font-semibold mb-2">Account Status</p>
-                <div className="flex items-center gap-2 text-emerald-500 bg-emerald-500/10 w-fit px-3 py-1 rounded-full text-xs font-bold">
-                  <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                  Active - Verified
+              <div className="pt-6 border-t border-border space-y-3">
+                <p className="text-sm font-semibold">Account Role &amp; Status</p>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="px-3 py-1 rounded-full bg-primary/10 text-primary font-semibold">
+                    Role: {user?.role || "—"}
+                  </span>
+                  {user?.role === "STUDENT" && consent && (
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-semibold",
+                        consent.active
+                          ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                          : "bg-amber-500/10 text-amber-700 dark:text-amber-300",
+                      )}
+                    >
+                      {consent.active ? (
+                        <>
+                          <ShieldCheck className="h-3.5 w-3.5" />
+                          Consent Active{consent.formVersion ? ` (${consent.formVersion})` : ""}
+                        </>
+                      ) : (
+                        <>
+                          <ShieldAlert className="h-3.5 w-3.5" />
+                          Consent Needed
+                        </>
+                      )}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import Link from "next/link";
 import { AlertCircle } from "lucide-react";
 
 export default function Error({
@@ -15,23 +16,34 @@ export default function Error({
   }, [error]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
-      <div className="clay-card p-10 flex flex-col items-center text-center gap-6 max-w-md w-full">
-        <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center">
-          <AlertCircle className="w-8 h-8 text-red-500" />
+    <div className="min-h-screen flex items-center justify-center bg-background p-4">
+      <div className="rounded-2xl border border-border bg-card p-8 flex flex-col items-center text-center gap-5 max-w-md w-full shadow-sm">
+        <div className="w-14 h-14 bg-destructive/10 text-destructive rounded-2xl flex items-center justify-center">
+          <AlertCircle className="w-7 h-7" />
         </div>
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800 mb-2">Oops! Let's try that again.</h1>
-          <p className="text-sm font-medium text-slate-500">
-            An unexpected error has occurred in the application.
+        <div className="space-y-2">
+          <h1 className="text-2xl font-bold text-foreground">Something went wrong</h1>
+          <p className="text-sm text-muted-foreground">
+            An unexpected error occurred. Try reloading this view or return to the dashboard.
           </p>
+          {error.digest && (
+            <p className="text-[11px] font-mono text-muted-foreground">Ref: {error.digest}</p>
+          )}
         </div>
-        <button
-          onClick={() => reset()}
-          className="w-full px-8 py-4 clay-btn bg-primary text-white font-bold"
-        >
-          Recover Session
-        </button>
+        <div className="flex flex-wrap items-center justify-center gap-3 w-full">
+          <button
+            onClick={() => reset()}
+            className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors"
+          >
+            Try Again
+          </button>
+          <Link
+            href="/dashboard"
+            className="px-5 py-2.5 rounded-xl border border-border bg-card text-foreground text-sm font-medium hover:bg-muted transition-colors"
+          >
+            Dashboard
+          </Link>
+        </div>
       </div>
     </div>
   );

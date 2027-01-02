@@ -1,9 +1,12 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/context/AuthContext";
 import api from "@/lib/axios";
 import Link from "next/link";
+import MainLayout from "@/app/components/MainLayout";
+import { PageHeader } from "@/components/ui/page-header";
+import { StatCard } from "@/components/ui/stat-card";
 import {
     Users,
     TrendingUp,
@@ -158,28 +161,30 @@ export default function TeacherAnalyticsPage() {
     const [sortKey, setSortKey] = useState<SortKey>("avgMastery");
     const [sortAsc, setSortAsc] = useState(false);
 
-    const fetchAll = useCallback(async () => {
-        try {
-            const [cohortRes, studentsRes, contentRes, worksheetRes] = await Promise.all([
-                api.get("/teacher-analytics/cohort"),
-                api.get("/teacher-analytics/students"),
-                api.get("/teacher-analytics/content-performance"),
-                api.get("/teacher-analytics/worksheet-performance")
-            ]);
-            setCohort(cohortRes.data);
-            setStudents(studentsRes.data);
-            setContent(contentRes.data);
-            setWorksheets(worksheetRes.data);
-        } catch (e) {
-            console.error(e);
-        } finally {
-            setLoading(false);
-        }
-    }, []);
-
     useEffect(() => {
-        if (user) fetchAll();
-    }, [user, fetchAll]);
+        if (!user) return;
+        let cancelled = false;
+        Promise.all([
+            api.get("/teacher-analytics/cohort"),
+            api.get("/teacher-analytics/students"),
+            api.get("/teacher-analytics/content-performance"),
+            api.get("/teacher-analytics/worksheet-performance"),
+        ])
+            .then(([cohortRes, studentsRes, contentRes, worksheetRes]) => {
+                if (cancelled) return;
+                setCohort(cohortRes.data);
+                setStudents(studentsRes.data);
+                setContent(contentRes.data);
+                setWorksheets(worksheetRes.data);
+            })
+            .catch((e) => console.error(e))
+            .finally(() => {
+                if (!cancelled) setLoading(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [user]);
 
     const toggleSort = (key: SortKey) => {
         if (sortKey === key) setSortAsc((a) => !a);
@@ -218,86 +223,68 @@ export default function TeacherAnalyticsPage() {
 
     if (loading) {
         return (
-            <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
-                <Loader2 className="h-10 w-10 text-primary animate-spin" />
-                <p className="text-muted-foreground text-sm">
-                    Loading class analytics…
-                </p>
-            </div>
+            <MainLayout>
+                <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
+                    <Loader2 className="h-10 w-10 text-primary animate-spin" />
+                    <p className="text-muted-foreground text-sm">
+                        Loading class analytics…
+                    </p>
+                </div>
+            </MainLayout>
         );
     }
 
     return (
-        <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
-            {/* Header */}
-            <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                    <div className="p-3 bg-primary/10 rounded-xl">
-                        <BarChart2 className="h-8 w-8 text-primary" />
-                    </div>
-                    <div>
-                        <h1 className="text-3xl font-bold text-foreground">
-                            Analytics Hub
-                        </h1>
-                        <p className="text-muted-foreground text-sm">
-                            Class performance, engagement, and content effectiveness
-                        </p>
-                    </div>
-                </div>
-                <button
-                    onClick={handleExportCsv}
-                    className="flex items-center gap-2 px-4 py-2.5 bg-card border border-border rounded-xl text-sm font-semibold text-foreground hover:bg-muted transition-colors shrink-0"
-                >
-                    <Download className="h-4 w-4 text-primary" />
-                    Export CSV
-                </button>
-            </div>
+        <MainLayout>
+        <div className="max-w-7xl mx-auto p-6 sm:p-8 space-y-8">
+            <PageHeader
+                title="Analytics Hub"
+                description="Class performance, engagement, and content effectiveness"
+                icon={BarChart2}
+                breadcrumbs={[
+                    { label: "Dashboard", href: "/dashboard" },
+                    { label: "Analytics Hub" },
+                ]}
+                actions={
+                    <>
+                        <Link
+                            href="/dashboard/teacher/classes"
+                            className="flex items-center gap-2 px-3.5 py-2 bg-card border border-border rounded-xl text-sm font-semibold text-foreground hover:bg-muted transition-colors"
+                        >
+                            <Users className="h-4 w-4 text-primary" />
+                            Classes
+                        </Link>
+                        <Link
+                            href="/dashboard/teacher/question-bank"
+                            className="flex items-center gap-2 px-3.5 py-2 bg-card border border-border rounded-xl text-sm font-semibold text-foreground hover:bg-muted transition-colors"
+                        >
+                            <BookOpen className="h-4 w-4 text-primary" />
+                            Question Bank
+                        </Link>
+                        <Link
+                            href="/dashboard/teacher/pilot-report"
+                            className="flex items-center gap-2 px-3.5 py-2 bg-card border border-border rounded-xl text-sm font-semibold text-foreground hover:bg-muted transition-colors"
+                        >
+                            <Award className="h-4 w-4 text-primary" />
+                            Pilot Report
+                        </Link>
+                        <button
+                            onClick={handleExportCsv}
+                            className="flex items-center gap-2 px-3.5 py-2 bg-card border border-border rounded-xl text-sm font-semibold text-foreground hover:bg-muted transition-colors"
+                        >
+                            <Download className="h-4 w-4 text-primary" />
+                            Export CSV
+                        </button>
+                    </>
+                }
+            />
 
             {/* KPI Strip */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                {[
-                    {
-                        label: "Total Students",
-                        value: cohort?.totalStudentCount ?? 0,
-                        icon: Users,
-                        color: "text-indigo-500",
-                        bg: "bg-indigo-50",
-                    },
-                    {
-                        label: "Active Students",
-                        value: cohort?.activeStudentCount ?? 0,
-                        icon: Activity,
-                        color: "text-emerald-500",
-                        bg: "bg-emerald-50",
-                    },
-                    {
-                        label: "Subjects Tracked",
-                        value: cohort?.subjectMastery.length ?? 0,
-                        icon: BookOpen,
-                        color: "text-blue-500",
-                        bg: "bg-blue-50",
-                    },
-                    {
-                        label: "Published Content",
-                        value: content.length,
-                        icon: Award,
-                        color: "text-amber-500",
-                        bg: "bg-amber-50",
-                    },
-                ].map(({ label, value, icon: Icon, color, bg }) => (
-                    <div
-                        key={label}
-                        className="bg-card rounded-2xl border border-border p-5 flex items-center gap-4"
-                    >
-                        <div className={`p-3 rounded-xl ${bg}`}>
-                            <Icon className={`h-6 w-6 ${color}`} />
-                        </div>
-                        <div>
-                            <p className="text-2xl font-bold text-foreground">{value}</p>
-                            <p className="text-xs text-muted-foreground">{label}</p>
-                        </div>
-                    </div>
-                ))}
+                <StatCard label="Total Students" value={cohort?.totalStudentCount ?? 0} icon={Users} toneClass="bg-indigo-500/10 text-indigo-500" />
+                <StatCard label="Active Students" value={cohort?.activeStudentCount ?? 0} icon={Activity} toneClass="bg-emerald-500/10 text-emerald-500" />
+                <StatCard label="Subjects Tracked" value={cohort?.subjectMastery.length ?? 0} icon={BookOpen} toneClass="bg-primary/10 text-primary" />
+                <StatCard label="Published Content" value={content.length} icon={Award} toneClass="bg-amber-500/10 text-amber-500" />
             </div>
 
             {/* Charts Row */}
@@ -399,7 +386,11 @@ export default function TeacherAnalyticsPage() {
                                         colSpan={6}
                                         className="px-5 py-10 text-center text-muted-foreground"
                                     >
-                                        No students registered yet.
+                                        No students enrolled in your classes yet.{" "}
+                                        <Link href="/dashboard/teacher/classes" className="text-primary font-medium hover:underline">
+                                            Create a class and enroll students
+                                        </Link>
+                                        .
                                     </td>
                                 </tr>
                             )}
@@ -567,5 +558,6 @@ export default function TeacherAnalyticsPage() {
                 </div>
             )}
         </div>
+        </MainLayout>
     );
 }

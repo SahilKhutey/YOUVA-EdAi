@@ -1,157 +1,148 @@
 "use client";
-import { useAuth } from "@/context/AuthContext";
+
 import { useState, useEffect } from "react";
+import MainLayout from "@/app/components/MainLayout";
+import { PageHeader } from "@/components/ui/page-header";
+import { StatusBadge } from "@/components/ui/status-badge";
 import api from "@/lib/axios";
+import { getApiErrorMessage } from "@/lib/api-error.mjs";
+import { AlertCircle, Check, CreditCard, Loader2 } from "lucide-react";
+
+interface SubscriptionStatus {
+  plan?: string;
+  status?: string;
+}
 
 export default function SubscriptionPage() {
-  const { user } = useAuth();
-  const [currentPlan, setCurrentPlan] = useState<any>(null);
+  const [currentPlan, setCurrentPlan] = useState<SubscriptionStatus | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [upgrading, setUpgrading] = useState(false);
 
   useEffect(() => {
-    fetchSubscription();
+    let cancelled = false;
+    api.get<SubscriptionStatus>("/subscription/status")
+      .then((res) => {
+        if (!cancelled) setCurrentPlan(res.data);
+      })
+      .catch(() => {
+        if (!cancelled) setCurrentPlan(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const fetchSubscription = async () => {
-    try {
-      const res = await api.get("/subscription/status");
-      setCurrentPlan(res.data); // data might be null if no subscription yet
-    } catch (error) {
-      console.error(error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleUpgrade = async () => {
+    setError(null);
+    setUpgrading(true);
     try {
-      const res = await api.post("/subscription/create-checkout-session", {
+      const res = await api.post<{ url?: string }>("/subscription/create-checkout-session", {
         plan: "premium",
       });
-      // Redirect to Stripe Checkout URL
-      window.location.href = res.data.url;
-    } catch (error) {
-      console.error("Upgrade failed:", error);
-      alert("Something went wrong initiating the upgrade.");
+      if (res.data?.url) {
+        window.location.href = res.data.url;
+      } else {
+        setError("Checkout is not configured on this server.");
+      }
+    } catch (err) {
+      setError(getApiErrorMessage(err, "Billing is not enabled for this environment."));
+    } finally {
+      setUpgrading(false);
     }
   };
 
-  const isPro =
-    currentPlan?.plan === "PREMIUM" && currentPlan?.status === "ACTIVE";
-
-  if (loading) return <div>Loading...</div>;
+  const isPro = currentPlan?.plan === "PREMIUM" && currentPlan?.status === "ACTIVE";
 
   return (
-    <div className="max-w-5xl mx-auto py-12 px-4 sm:px-6 lg:px-8">
-      <h1 className="text-3xl font-bold text-foreground text-center mb-12">
-        Choose Your Plan
-      </h1>
+    <MainLayout>
+      <div className="max-w-5xl mx-auto p-6 sm:p-8 space-y-6">
+        <PageHeader
+          title="Subscription Plans"
+          description="Billing is parked outside the current pilot scope; accounts run on the free tier."
+          icon={CreditCard}
+          breadcrumbs={[
+            { label: "Dashboard", href: "/dashboard" },
+            { label: "Subscription" },
+          ]}
+        />
 
-      <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:gap-12">
-        {/* Free Plan */}
-        <div className="bg-card rounded-lg shadow-lg overflow-hidden border border-border">
-          <div className="px-6 py-8">
-            <h3 className="text-center text-2xl font-bold text-foreground">
-              Free
-            </h3>
-            <p className="text-center text-muted-foreground mt-2">
-              Basic learning essentials
-            </p>
-            <div className="mt-8 flex justify-center items-baseline">
-              <span className="text-5xl font-extrabold text-foreground">
-                $0
-              </span>
-              <span className="text-muted-foreground ml-1">/mo</span>
-            </div>
-            <ul className="mt-8 space-y-4">
-              <li className="flex items-center">
-                <span className="text-secondary mr-2">✓</span> Access to basic
-                subjects
-              </li>
-              <li className="flex items-center">
-                <span className="text-secondary mr-2">✓</span> 5 AI learning
-                sessions/day
-              </li>
-              <li className="flex items-center">
-                <span className="text-secondary mr-2">✓</span> Basic progress
-                tracking
-              </li>
-            </ul>
+        {error && (
+          <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            {error}
           </div>
-          <div className="px-6 py-8 bg-muted/30">
-            {isPro ? (
-              <button
-                disabled
-                className="w-full block bg-muted text-muted-foreground font-bold py-3 rounded-md cursor-not-allowed"
-              >
-                Downgrade (Not available)
-              </button>
-            ) : (
-              <button
-                disabled
-                className="w-full block bg-primary/10 text-primary font-bold py-3 rounded-md cursor-default"
-              >
-                Current Plan
-              </button>
-            )}
-          </div>
-        </div>
+        )}
 
-        {/* Pro Plan */}
-        <div className="bg-card rounded-lg shadow-lg overflow-hidden border-2 border-primary relative">
-          <div className="absolute top-0 right-0 bg-primary text-primary-foreground text-xs font-bold px-3 py-1 uppercase tracking-wide">
-            Popular
+        {loading ? (
+          <div className="flex items-center justify-center min-h-[40vh]">
+            <Loader2 className="h-8 w-8 animate-spin text-primary" />
           </div>
-          <div className="px-6 py-8">
-            <h3 className="text-center text-2xl font-bold text-foreground">
-              Pro
-            </h3>
-            <p className="text-center text-muted-foreground mt-2">
-              Supercharge your learning
-            </p>
-            <div className="mt-8 flex justify-center items-baseline">
-              <span className="text-5xl font-extrabold text-foreground">
-                $9.99
-              </span>
-              <span className="text-muted-foreground ml-1">/mo</span>
+        ) : (
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <div className="bg-card rounded-2xl shadow-sm border border-border flex flex-col justify-between overflow-hidden">
+              <div className="p-6 sm:p-8">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xl font-bold text-foreground">Free</h3>
+                  {!isPro && <StatusBadge tone="info">Current</StatusBadge>}
+                </div>
+                <p className="text-sm text-muted-foreground mt-1">Pilot learning essentials</p>
+                <div className="mt-6 flex items-baseline">
+                  <span className="text-4xl font-extrabold text-foreground">$0</span>
+                  <span className="text-muted-foreground ml-1">/mo</span>
+                </div>
+                <ul className="mt-6 space-y-3 text-sm text-foreground">
+                  <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-500" /> Reviewed practice quizzes</li>
+                  <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-500" /> Basic progress tracking</li>
+                  <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-500" /> Consent &amp; privacy controls</li>
+                </ul>
+              </div>
+              <div className="px-6 py-4 bg-muted/40 border-t border-border">
+                <button disabled className="w-full bg-primary/10 text-primary font-semibold py-2.5 rounded-xl text-sm cursor-default">
+                  {isPro ? "Included" : "Active Plan"}
+                </button>
+              </div>
             </div>
-            <ul className="mt-8 space-y-4">
-              <li className="flex items-center">
-                <span className="text-secondary mr-2">✓</span> Unlimited AI
-                sessions
-              </li>
-              <li className="flex items-center">
-                <span className="text-secondary mr-2">✓</span> Advanced Practice
-                Mode
-              </li>
-              <li className="flex items-center">
-                <span className="text-secondary mr-2">✓</span> Detailed
-                Analytics & Insights
-              </li>
-              <li className="flex items-center">
-                <span className="text-secondary mr-2">✓</span> Mock Exams
-              </li>
-            </ul>
+
+            <div className="bg-card rounded-2xl shadow-sm border border-primary/40 flex flex-col justify-between overflow-hidden">
+              <div className="p-6 sm:p-8">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xl font-bold text-foreground">Pro</h3>
+                  <StatusBadge tone="neutral">Parked for MVP</StatusBadge>
+                </div>
+                <p className="text-sm text-muted-foreground mt-1">Requires Stripe configuration</p>
+                <div className="mt-6 flex items-baseline">
+                  <span className="text-4xl font-extrabold text-foreground">$9.99</span>
+                  <span className="text-muted-foreground ml-1">/mo</span>
+                </div>
+                <ul className="mt-6 space-y-3 text-sm text-foreground">
+                  <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-500" /> Extended analytics &amp; exports</li>
+                  <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-500" /> Optional AI study features (when enabled)</li>
+                </ul>
+              </div>
+              <div className="px-6 py-4 bg-muted/40 border-t border-border">
+                {isPro ? (
+                  <button disabled className="w-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold py-2.5 rounded-xl text-sm cursor-default">
+                    Active
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={upgrading}
+                    onClick={handleUpgrade}
+                    className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold py-2.5 rounded-xl text-sm transition disabled:opacity-50"
+                  >
+                    {upgrading ? "Checking billing..." : "Upgrade to Pro"}
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
-          <div className="px-6 py-8 bg-muted/30">
-            {isPro ? (
-              <button
-                disabled
-                className="w-full block bg-secondary text-primary-foreground font-bold py-3 rounded-md cursor-default"
-              >
-                Active
-              </button>
-            ) : (
-              <button
-                onClick={handleUpgrade}
-                className="w-full block bg-primary hover:bg-primary/90 text-primary-foreground font-bold py-3 rounded-md transition duration-150"
-              >
-                Upgrade to Pro
-              </button>
-            )}
-          </div>
-        </div>
+        )}
       </div>
-    </div>
+    </MainLayout>
   );
 }

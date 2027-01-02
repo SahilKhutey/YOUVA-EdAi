@@ -133,4 +133,34 @@ describe('PracticeService - reviewed item bank flow', () => {
     expect(db.sessions[0].durationSeconds).toBeGreaterThanOrEqual(90);
     expect(db.sessions[0].durationSeconds).toBeLessThan(120);
   });
+
+  it('getTests counts only reviewed BANK questions and marks empty topics No Questions', async () => {
+    const prisma: any = {
+      topic: {
+        findMany: jest.fn(async ({ include }: any) => {
+          expect(include.questions.where).toEqual({ source: 'BANK' });
+          return [
+            {
+              id: 't1',
+              title: 'One-Step Equations',
+              subject: { name: 'Mathematics' },
+              practiceSessions: [],
+              questions: [{ id: 'q1', difficulty: 0.2 }, { id: 'q2', difficulty: 0.3 }],
+            },
+            {
+              id: 't2',
+              title: 'Draft Topic',
+              subject: { name: 'Mathematics' },
+              practiceSessions: [],
+              questions: [],
+            },
+          ];
+        }),
+      },
+    };
+    const svc = new PracticeService(prisma, {} as any, {} as any, {} as any, {} as any, {} as any);
+    const tests = await svc.getTests('u1');
+    expect(tests[0]).toMatchObject({ questions: 2, difficulty: 'Easy', status: 'Available' });
+    expect(tests[1]).toMatchObject({ questions: 0, difficulty: 'Pending', status: 'No Questions' });
+  });
 });

@@ -1,4 +1,4 @@
-# Route inventory (generated, 132 routes)
+# Route inventory (generated, 144 routes)
 
 Read from decorator metadata. "Login" = JwtAuthGuard present. "Knows caller" = the handler receives the request object, so it can tell who is calling; a login-only route that does not can only be safe if it serves the same public data to everyone. Ownership checks inside handlers are NOT shown here.
 
@@ -42,6 +42,7 @@ Read from decorator metadata. "Login" = JwtAuthGuard present. "Knows caller" = t
 | GET | /classroom/worksheet | yes | TEACHER, ADMIN | yes | ClassroomController |
 | POST | /cognitive-state/hebbian-transfer | yes | - | yes | NeuralCognitiveController |
 | POST | /cognitive-state/log | yes | - | yes | NeuralCognitiveController |
+| GET | /consent/me | yes | - | yes | ConsentController |
 | POST | /consent/student/:studentId/erase | yes | ADMIN | yes | ConsentController |
 | GET | /consent/student/:studentId/export | yes | TEACHER, ADMIN | yes | ConsentController |
 | POST | /consent/student/:studentId/revoke | yes | TEACHER, ADMIN | yes | ConsentController |
@@ -75,6 +76,8 @@ Read from decorator metadata. "Login" = JwtAuthGuard present. "Knows caller" = t
 | GET | /goals/progress | yes | - | yes | GoalController |
 | GET | /goals | yes | - | yes | GoalController |
 | POST | /goals | yes | - | yes | GoalController |
+| GET | /health/ready | **NO** | - | no | AppController |
+| GET | /health | **NO** | - | no | AppController |
 | GET | /learning-loop/audit/:studentId | yes | - | yes | LearningLoopController |
 | POST | /learning-loop/context | yes | - | yes | LearningLoopController |
 | POST | /learning-loop/escalation/:id/resolve | yes | TEACHER, ADMIN | yes | LearningLoopController |
@@ -95,6 +98,10 @@ Read from decorator metadata. "Login" = JwtAuthGuard present. "Knows caller" = t
 | PATCH | /notifications/:id/read | yes | - | yes | NotificationController |
 | PATCH | /notifications/read-all | yes | - | yes | NotificationController |
 | GET | /notifications | yes | - | yes | NotificationController |
+| GET | /practice/bank/:topicId | yes | TEACHER, ADMIN | no | PracticeController |
+| POST | /practice/bank/:topicId | yes | TEACHER, ADMIN | no | PracticeController |
+| POST | /practice/bank/import | yes | TEACHER, ADMIN | no | PracticeController |
+| DELETE | /practice/bank/questions/:questionId | yes | TEACHER, ADMIN | no | PracticeController |
 | POST | /practice/generate | yes | - | yes | PracticeController |
 | POST | /practice/submit | yes | - | yes | PracticeController |
 | GET | /practice/tests | yes | - | yes | PracticeController |
@@ -107,19 +114,24 @@ Read from decorator metadata. "Login" = JwtAuthGuard present. "Knows caller" = t
 | GET | /schedule/suggested | yes | - | yes | SchedulerController |
 | GET | /schedule | yes | - | yes | SchedulerController |
 | POST | /schedule | yes | - | yes | SchedulerController |
+| POST | /subjects/:id/topics | yes | TEACHER, ADMIN | no | SubjectsController |
 | GET | /subjects/:id | yes | - | no | SubjectsController |
 | GET | /subjects | yes | - | no | SubjectsController |
+| POST | /subjects | yes | TEACHER, ADMIN | no | SubjectsController |
 | POST | /subscription/create-checkout-session | yes | - | yes | SubscriptionController |
 | GET | /subscription/status | yes | - | yes | SubscriptionController |
 | POST | /subscription/webhook | **NO** | - | yes | SubscriptionController |
 | GET | /teacher-analytics/cohort | yes | TEACHER, ADMIN | yes | TeacherAnalyticsController |
 | GET | /teacher-analytics/content-performance | yes | TEACHER, ADMIN | yes | TeacherAnalyticsController |
 | GET | /teacher-analytics/export-csv | yes | TEACHER, ADMIN | yes | TeacherAnalyticsController |
+| GET | /teacher-analytics/pilot-report/:topicId | yes | TEACHER, ADMIN | yes | TeacherAnalyticsController |
 | GET | /teacher-analytics/student/:studentId | yes | TEACHER, ADMIN | yes | TeacherAnalyticsController |
 | GET | /teacher-analytics/students | yes | TEACHER, ADMIN | yes | TeacherAnalyticsController |
 | GET | /teacher-analytics/worksheet-performance | yes | TEACHER, ADMIN | yes | TeacherAnalyticsController |
 | GET | /teacher/analytics | yes | TEACHER, ADMIN | yes | TeacherOpsController |
 | POST | /teacher/classes/:id/enroll | yes | TEACHER, ADMIN | yes | TeacherOpsController |
+| DELETE | /teacher/classes/:id/students/:studentId | yes | TEACHER, ADMIN | yes | TeacherOpsController |
+| DELETE | /teacher/classes/:id | yes | TEACHER, ADMIN | yes | TeacherOpsController |
 | GET | /teacher/classes | yes | TEACHER, ADMIN | yes | TeacherOpsController |
 | POST | /teacher/classes | yes | TEACHER, ADMIN | yes | TeacherOpsController |
 | POST | /teacher/content/assign | yes | TEACHER, ADMIN | yes | TeacherOpsController |

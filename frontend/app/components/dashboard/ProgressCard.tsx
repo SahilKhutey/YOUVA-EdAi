@@ -19,22 +19,26 @@ export default function ProgressCard({
   stats,
   gamificationStats: initialGamificationStats,
 }: ProgressCardProps) {
-  const [liveStats, setLiveStats] = useState(initialGamificationStats);
+  const [liveStats, setLiveStats] = useState(initialGamificationStats ?? null);
 
   useEffect(() => {
-    const fetchStats = async () => {
-      try {
-        const res = await api.get('/gamification/stats');
-        setLiveStats(res.data);
-      } catch (e) {
+    if (initialGamificationStats) return;
+    let cancelled = false;
+    api
+      .get('/gamification/stats')
+      .then((res) => {
+        if (!cancelled) setLiveStats(res.data);
+      })
+      .catch((e) => {
         console.error('Failed to fetch gamification stats:', e);
-      }
+      });
+    return () => {
+      cancelled = true;
     };
-    fetchStats();
-  }, []);
+  }, [initialGamificationStats]);
 
   if (!stats) return null;
-  const currentStats = liveStats || initialGamificationStats;
+  const currentStats = initialGamificationStats ?? liveStats;
 
   return (
     <div className="clay-card p-6 flex flex-col md:flex-row items-center justify-between relative overflow-hidden gap-6 md:gap-8">
@@ -76,14 +80,14 @@ export default function ProgressCard({
             <span className="text-xl text-muted-foreground font-medium">h</span>
           </div>
           <p className="text-xs text-muted-foreground mt-1">
-            +2.4h vs last week
+            Logged this week
           </p>
         </div>
 
         <div className="hidden md:block w-px bg-border/60" />
         <div className="md:hidden h-px w-full bg-border/60" />
 
-        {/* AI Confidence -> Replaced with Gamification */}
+        {/* Level & XP */}
         <div className="flex-1 flex flex-col gap-1 min-w-[120px]">
           <div className="flex items-center gap-2 text-muted-foreground mb-1">
             <Award className="h-4 w-4 text-accent" />
@@ -98,8 +102,8 @@ export default function ProgressCard({
             </span>
           </div>
           <div className="flex items-center gap-1 mt-1">
-            <span className="text-xs font-medium px-2 py-0.5 bg-orange-50 text-orange-600 rounded-full w-fit">
-              {currentStats?.currentStreak || 0} Day Streak 🔥
+            <span className="text-xs font-medium px-2.5 py-0.5 bg-orange-500/10 text-orange-600 dark:text-orange-300 border border-orange-500/20 rounded-full w-fit">
+              {currentStats?.currentStreak || 0} Day Streak
             </span>
           </div>
         </div>

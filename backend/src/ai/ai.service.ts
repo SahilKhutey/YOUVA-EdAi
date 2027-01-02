@@ -1,9 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 
 @Injectable()
 export class AiService {
+  private readonly logger = new Logger(AiService.name);
   private genAI: GoogleGenerativeAI;
   private model: any;
 
@@ -12,8 +13,8 @@ export class AiService {
     if (apiKey) {
       this.genAI = new GoogleGenerativeAI(apiKey);
       this.model = this.genAI.getGenerativeModel({ model: 'gemini-pro' });
-    } else {
-      console.warn('GEMINI_API_KEY is not set. AI features will not work.');
+    } else if ((process.env.ENABLE_AI_FEATURES ?? 'false').toLowerCase() === 'true') {
+      this.logger.warn('ENABLE_AI_FEATURES is true, but GEMINI_API_KEY is not set.');
     }
   }
 

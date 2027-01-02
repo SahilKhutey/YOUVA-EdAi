@@ -13,6 +13,8 @@ import { GamificationService } from '../gamification/gamification.service';
 import { BktService } from '../learning-engine/services/bkt.service';
 import { RlDifficultyService } from '../learning-engine/services/rl-difficulty.service';
 import { ConsentService } from '../consent/consent.service';
+import { validateBankFile, validateBankItem } from './item-bank';
+import { CreateBankQuestionDto, ImportBankFileDto } from './dto/bank-question.dto';
 
 @Injectable()
 export class PracticeService {
@@ -106,8 +108,10 @@ export class PracticeService {
   }
 
   async getTests(userId: string) {
-    // Return available topics as "Tests"
-    // Check if user has completed them recently
+    // Return available topics as practice tests, counting only reviewed BANK questions by default.
+    const source = (process.env.QUESTION_SOURCE || 'BANK').toUpperCase();
+    const questionWhere = source === 'AI' ? undefined : { source: 'BANK' };
+
     const topics = await this.prisma.topic.findMany({
       include: {
         subject: true,
@@ -117,7 +121,8 @@ export class PracticeService {
           take: 1,
         },
         questions: {
-          select: { id: true }, // Count questions
+          where: questionWhere,
+          select: { id: true, difficulty: true },
         },
       },
     });
@@ -125,15 +130,33 @@ export class PracticeService {
     return topics.map((topic) => {
       const lastSession = topic.practiceSessions[0];
       const isCompleted = !!lastSession && !!lastSession.endTime;
+      const questionCount = topic.questions.length;
+      const avgDifficulty =
+        questionCount > 0
+          ? topic.questions.reduce((sum, q) => sum + q.difficulty, 0) / questionCount
+          : null;
+      const difficulty =
+        avgDifficulty === null
+          ? 'Pending'
+          : avgDifficulty <= 0.35
+            ? 'Easy'
+            : avgDifficulty >= 0.7
+              ? 'Hard'
+              : 'Medium';
+      const status = isCompleted
+        ? 'Completed'
+        : questionCount === 0 && source !== 'AI'
+          ? 'No Questions'
+          : 'Available';
       return {
-        id: topic.id, // Use topicId as test ID for simplicity in navigation
+        id: topic.id,
         topicId: topic.id,
         title: `${topic.title} Practice`,
         subject: topic.subject.name,
-        duration: '15 min', // Estimate
-        questions: topic.questions.length || 5, // Fallback if no pre-generated questions
-        difficulty: 'Medium', // Default
-        status: isCompleted ? 'Completed' : 'Available',
+        duration: questionCount > 0 ? `${Math.max(5, Math.min(questionCount, QUESTIONS_PER_QUIZ) * 2)} min` : '—',
+        questions: questionCount,
+        difficulty,
+        status,
         score: lastSession?.score,
       };
     });
@@ -215,5 +238,151 @@ export class PracticeService {
       results,
       xpEarned,
     };
+  }
+
+  async listBankQuestions(topicId: string) {
+    const topic = await this.prisma.topic.findUnique({ where: { id: topicId } });
+    if (!topic) throw new NotFoundException('Topic not found');
+
+    const rows = await this.prisma.question.findMany({
+      where: { topicId, source: 'BANK' },
+      include: { _count: { select: { answers: true } } },
+      orderBy: [{ difficulty: 'asc' }, { id: 'asc' }],
+    });
+
+    return rows.map((q) => ({
+      id: q.id,
+      topicId: q.topicId,
+      content: q.content,
+      difficulty: q.difficulty,
+      options: q.options ? JSON.parse(q.options) : [],
+      correctAnswer: q.correctAnswer,
+      explanation: q.explanation ?? '',
+      answerCount: q._count.answers,
+    }));
+  }
+
+  async addBankQuestion(topicId: string, item: CreateBankQuestionDto) {
+    const topic = await this.prisma.topic.findUnique({ where: { id: topicId } });
+    if (!topic) throw new NotFoundException('Topic not found');
+
+    const errors = validateBankItem(item, 0, false);
+    if (errors.length > 0) {
+      throw new BadRequestException({ message: 'Question rejected by item-bank checks.', errors });
+    }
+
+    const content = item.content.trim();
+    const existing = await this.prisma.question.findFirst({
+      where: { topicId, source: 'BANK', content },
+    });
+    if (existing) {
+      throw new ConflictException('A reviewed question with this exact text already exists in this topic.');
+    }
+
+    const options = item.options.map((o) => o.trim());
+    const created = await this.prisma.question.create({
+      data: {
+        topicId,
+        content,
+        type: 'MCQ',
+        difficulty: item.difficulty,
+        options: JSON.stringify(options),
+        correctAnswer: item.correctAnswer.trim(),
+        explanation: item.explanation.trim(),
+        source: 'BANK',
+      },
+    });
+
+    return {
+      id: created.id,
+      topicId: created.topicId,
+      content: created.content,
+      difficulty: created.difficulty,
+      options,
+      correctAnswer: created.correctAnswer,
+      explanation: created.explanation ?? '',
+      answerCount: 0,
+    };
+  }
+
+  async importBankFile(file: ImportBankFileDto) {
+    const errors = validateBankFile(file, false);
+    if (errors.length > 0) {
+      throw new BadRequestException({ message: 'Item bank file rejected.', errors });
+    }
+
+    const subjectName = file.subject.trim();
+    const topicTitle = file.topic.trim();
+
+    const subject = await this.prisma.subject.upsert({
+      where: { name: subjectName },
+      update: {},
+      create: { name: subjectName, description: file.subjectDescription?.trim() || null },
+    });
+
+    let topic = await this.prisma.topic.findFirst({
+      where: { subjectId: subject.id, title: topicTitle },
+    });
+    if (!topic) {
+      topic = await this.prisma.topic.create({
+        data: {
+          subjectId: subject.id,
+          title: topicTitle,
+          description: file.topicDescription?.trim() || null,
+        },
+      });
+    }
+
+    let created = 0;
+    let skipped = 0;
+    for (const item of file.items) {
+      const content = item.content.trim();
+      const exists = await this.prisma.question.findFirst({
+        where: { topicId: topic.id, source: 'BANK', content },
+      });
+      if (exists) {
+        skipped++;
+        continue;
+      }
+      await this.prisma.question.create({
+        data: {
+          topicId: topic.id,
+          content,
+          type: 'MCQ',
+          difficulty: item.difficulty,
+          options: JSON.stringify(item.options.map((o) => o.trim())),
+          correctAnswer: item.correctAnswer.trim(),
+          explanation: item.explanation.trim(),
+          source: 'BANK',
+        },
+      });
+      created++;
+    }
+
+    return {
+      subjectId: subject.id,
+      subjectName: subject.name,
+      topicId: topic.id,
+      topicTitle: topic.title,
+      created,
+      skipped,
+    };
+  }
+
+  async deleteBankQuestion(questionId: string) {
+    const question = await this.prisma.question.findUnique({ where: { id: questionId } });
+    if (!question || question.source !== 'BANK') {
+      throw new NotFoundException('Bank question not found.');
+    }
+
+    const answerCount = await this.prisma.userAnswer.count({ where: { questionId } });
+    if (answerCount > 0) {
+      throw new ConflictException(
+        'This question already has student answers and cannot be deleted. Add a corrected replacement question instead.',
+      );
+    }
+
+    await this.prisma.question.delete({ where: { id: questionId } });
+    return { deleted: true, id: questionId };
   }
 }

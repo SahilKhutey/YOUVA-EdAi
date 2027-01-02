@@ -6,9 +6,9 @@ import { motion } from "framer-motion";
 export default function FeaturesSection() {
   const features = [
     {
-      name: "Personalized AI Tutor",
+      name: "Teacher-Reviewed Question Bank",
       description:
-        "Our AI engine understands your current level and tailors every lesson to help you grasp concepts faster.",
+        "Students only see multiple-choice questions marked reviewed by a named educator, with step-by-step explanations after submission.",
       icon: (
         <svg
           className="h-6 w-6"
@@ -28,7 +28,7 @@ export default function FeaturesSection() {
     {
       name: "Adaptive Practice",
       description:
-        "Quizzes that get harder as you improve. Never waste time on questions that are too easy or too hard.",
+        "Quizzes favour unseen questions near each student's target difficulty so practice stays challenging without overwhelming.",
       icon: (
         <svg
           className="h-6 w-6"
@@ -46,9 +46,9 @@ export default function FeaturesSection() {
       ),
     },
     {
-      name: "Smart Analytics",
+      name: "Teacher Visibility & Overrides",
       description:
-        "Visualize your mastery of every topic. Identify weak spots instantly and focus your revision where it matters.",
+        "Educators manage classes, track enrolled student progress, view item flags, and override target difficulty with a recorded reason.",
       icon: (
         <svg
           className="h-6 w-6"
@@ -66,9 +66,9 @@ export default function FeaturesSection() {
       ),
     },
     {
-      name: "24/7 Availability",
+      name: "Consent & Privacy Controls",
       description:
-        "Learning doesn't stop when school ends. Access your AI tutor anytime, anywhere, on any device.",
+        "Practice is gated by active parent/guardian consent. Guardians can export data, withdraw consent, or request erasure.",
       icon: (
         <svg
           className="h-6 w-6"
@@ -103,7 +103,7 @@ export default function FeaturesSection() {
   };
 
   return (
-    <div className="py-12 bg-white" id="features">
+    <div className="py-16 bg-card border-t border-border" id="features">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="lg:text-center">
           <h2 className="text-base text-primary font-semibold tracking-wide uppercase">
@@ -113,8 +113,8 @@ export default function FeaturesSection() {
             A better way to learn
           </p>
           <p className="mt-4 max-w-2xl text-xl text-muted-foreground lg:mx-auto">
-            Youva EdAi combines advanced AI with proven educational methods to
-            accelerate your learning journey.
+            Built to be used with a teacher, combining reviewed practice items
+            with simple, explainable adaptive pacing.
           </p>
         </div>
 

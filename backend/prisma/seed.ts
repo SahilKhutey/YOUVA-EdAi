@@ -80,7 +80,12 @@ async function main() {
         console.log(`Created or Updated subject: ${subject.name}`);
     }
 
-    // Provision Demo Accounts
+    // Demo accounts are strictly for local development and never created in production.
+    if (process.env.NODE_ENV === 'production') {
+        console.log('Skipping demo account seeding in production (use npm run create:user instead).');
+        return;
+    }
+
     const hashedPassword = await bcrypt.hash('password123', 10);
 
     await prisma.user.upsert({

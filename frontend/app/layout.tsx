@@ -16,9 +16,9 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Youva EdAi - AI-Powered Learning Platform",
+  title: "Youva EdAi - Adaptive Practice Platform",
   description:
-    "Master any subject with your personalized AI tutor. Adaptive practice, instant feedback, and real-time progress tracking.",
+    "Teacher-guided adaptive practice using reviewed questions, instant feedback, and consent-gated progress tracking.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
@@ -27,10 +27,9 @@ export const metadata: Metadata = {
   },
   formatDetection: { telephone: false },
   openGraph: {
-    title: "Youva EdAi - Smart Learning for Everyone",
+    title: "Youva EdAi - Adaptive Practice Platform",
     description:
-      "Join the future of education. Personalized AI tutoring for students aged 12-24.",
-    url: "https://youva-edai.com",
+      "Teacher-guided adaptive practice with reviewed questions and privacy-first consent controls.",
     siteName: "Youva EdAi",
     locale: "en_US",
     type: "website",
@@ -52,10 +51,10 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        {/* Service Worker registration */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
+        {process.env.NODE_ENV === "production" && (
+          <script
+            dangerouslySetInnerHTML={{
+              __html: `
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function() {
     navigator.serviceWorker.register('/sw.js').catch(function(err) {
@@ -63,8 +62,9 @@ if ('serviceWorker' in navigator) {
     });
   });
 }`,
-          }}
-        />
+            }}
+          />
+        )}
       </head>
       <body className={`${inter.variable} antialiased font-sans`}>
         <ThemeProvider>

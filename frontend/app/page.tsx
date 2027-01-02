@@ -4,14 +4,16 @@ import FeaturesSection from "./components/FeaturesSection";
 
 export default function Home() {
   return (
-    <div className="bg-white min-h-screen">
+    <div className="bg-background text-foreground min-h-screen flex flex-col">
       <Navbar />
-      <HeroSection />
-      <FeaturesSection />
+      <main className="flex-1">
+        <HeroSection />
+        <FeaturesSection />
+      </main>
 
       {/* Footer */}
-      <footer className="bg-gray-50 h-32 flex items-center justify-center border-t border-gray-200">
-        <p className="text-gray-500">© 2026 Youva EdAi. All rights reserved.</p>
+      <footer className="bg-card py-10 flex items-center justify-center border-t border-border">
+        <p className="text-sm text-muted-foreground">© 2026 Youva EdAi. All rights reserved.</p>
       </footer>
     </div>
   );

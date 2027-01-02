@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect } from "react";
+import Link from "next/link";
 import { AlertCircle } from "lucide-react";
 
-export default function Error({
+export default function DashboardError({
   error,
   reset,
 }: {
@@ -15,23 +16,34 @@ export default function Error({
   }, [error]);
 
   return (
-    <div className="w-full h-full min-h-[60vh] flex items-center justify-center p-8 bg-slate-50">
-      <div className="clay-card p-10 flex flex-col items-center text-center gap-6 max-w-md w-full">
-        <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center">
-          <AlertCircle className="w-8 h-8 text-red-500" />
+    <div className="w-full min-h-[60vh] flex items-center justify-center p-6 bg-background">
+      <div className="rounded-2xl border border-border bg-card p-8 flex flex-col items-center text-center gap-5 max-w-md w-full shadow-sm">
+        <div className="w-14 h-14 bg-destructive/10 text-destructive rounded-2xl flex items-center justify-center">
+          <AlertCircle className="w-7 h-7" />
         </div>
-        <div>
-          <h2 className="text-2xl font-bold text-slate-800 mb-2">Something went wrong!</h2>
-          <p className="text-sm font-medium text-slate-500">
-            We encountered an unexpected error while loading your dashboard context.
+        <div className="space-y-2">
+          <h2 className="text-2xl font-bold text-foreground">Unable to load this page</h2>
+          <p className="text-sm text-muted-foreground">
+            An unexpected error occurred while loading your dashboard.
           </p>
+          {error.digest && (
+            <p className="text-[11px] font-mono text-muted-foreground">Ref: {error.digest}</p>
+          )}
         </div>
-        <button
-          onClick={() => reset()}
-          className="w-full px-8 py-4 clay-btn bg-primary text-white font-bold"
-        >
-          Try Again
-        </button>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <button
+            onClick={() => reset()}
+            className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:bg-primary/90 transition-colors"
+          >
+            Try Again
+          </button>
+          <Link
+            href="/dashboard"
+            className="px-5 py-2.5 rounded-xl border border-border bg-card text-foreground text-sm font-medium hover:bg-muted transition-colors"
+          >
+            Dashboard Home
+          </Link>
+        </div>
       </div>
     </div>
   );

@@ -47,6 +47,18 @@ export class ConsentService {
     return this.prisma.consentRecord.findMany({ where: { studentId }, orderBy: { createdAt: 'desc' } });
   }
 
+  async getMyConsentStatus(userId: string) {
+    const rows = await this.list(userId);
+    const active = rows.find((r) => !r.revokedAt);
+    return {
+      enforcementEnabled: this.enforcementEnabled(),
+      active: Boolean(active),
+      recordsCount: rows.length,
+      signedAt: active ? active.signedAt.toISOString() : null,
+      formVersion: active ? active.formVersion : null,
+    };
+  }
+
   /** Everything stored about a student, for a parent's request to see it. */
   async exportStudent(studentId: string) {
     const student = await this.prisma.user.findUnique({ where: { id: studentId } });

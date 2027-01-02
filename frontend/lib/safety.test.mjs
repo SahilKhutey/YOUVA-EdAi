@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { escapeHtml, renderChatMarkdown } from "./chat-text.mjs";
-import { forumEnabled, isOn } from "./features.mjs";
+import { demoLoginsEnabled, forumEnabled, isOn } from "./features.mjs";
 import { aiMentorEnabled } from "./practice-errors.mjs";
 import { securityHeaders } from "./security-headers.mjs";
 
@@ -33,9 +33,11 @@ test("feature switches are off unless exactly true", () => {
     assert.equal(isOn(off), false);
     assert.equal(forumEnabled(off), false);
     assert.equal(aiMentorEnabled(off), false);
+    assert.equal(demoLoginsEnabled(off), false);
   }
   assert.equal(forumEnabled("TRUE"), true);
   assert.equal(aiMentorEnabled("true"), true);
+  assert.equal(demoLoginsEnabled("true"), true);
 });
 
 test("security headers are present and keep the camera and microphone the classroom needs", () => {

@@ -2,10 +2,11 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/context/AuthContext";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
+import MainLayout from "@/app/components/MainLayout";
+import { PageHeader } from "@/components/ui/page-header";
 import api from "@/lib/axios";
 import {
-    ArrowLeft,
     BookOpen,
     Flame,
     Star,
@@ -20,6 +21,8 @@ import {
     ShieldCheck,
     ShieldAlert,
     X,
+    Trash2,
+    RotateCcw,
 } from "lucide-react";
 import {
     LineChart,
@@ -51,6 +54,21 @@ interface ConsentRecord {
     formVersion: string;
     signedAt: string;
     revokedAt: string | null;
+    erasedAt?: string | null;
+}
+
+interface SubjectOption {
+    id: string;
+    name: string;
+    topics: { id: string; title: string }[];
+}
+
+interface OverrideLog {
+    id: string;
+    overrideDetails: string | null;
+    feedback: string | null;
+    createdAt: string;
+    teacher: { name: string | null } | null;
 }
 
 interface StudentDetail {
@@ -69,11 +87,13 @@ interface StudentDetail {
     badges: { badge: { name: string; icon: string; description: string } }[];
     topicMastery: {
         targetDifficulty?: number;
+        difficultyState?: number;
         masteryProbability: number;
         topic: { id: string; title: string; subject: { name: string } };
     }[];
     practiceSessions: PracticeSession[];
     mistakeLogs: MistakeLog[];
+    studentInterventions?: OverrideLog[];
 }
 
 function MasteryBar({ value }: { value: number }) {
@@ -98,17 +118,34 @@ function MasteryBar({ value }: { value: number }) {
 export default function StudentDetailPage() {
     const { user } = useAuth();
     const { id } = useParams<{ id: string }>();
-    const router = useRouter();
     const [student, setStudent] = useState<StudentDetail | null>(null);
     const [loading, setLoading] = useState(true);
-    const [activeTab, setActiveTab] = useState<"mastery" | "sessions" | "mistakes">("mastery");
+    const [activeTab, setActiveTab] = useState<"mastery" | "sessions" | "mistakes" | "overrides">("mastery");
     const [exporting, setExporting] = useState(false);
+    const [actionError, setActionError] = useState<string | null>(null);
+    const [actionNotice, setActionNotice] = useState<string | null>(null);
     const [consentList, setConsentList] = useState<ConsentRecord[]>([]);
+    const [subjects, setSubjects] = useState<SubjectOption[]>([]);
+
+    const [revokeModal, setRevokeModal] = useState<{
+        isOpen: boolean;
+        isSubmitting: boolean;
+        error: string | null;
+    }>({ isOpen: false, isSubmitting: false, error: null });
+
+    const [eraseModal, setEraseModal] = useState<{
+        isOpen: boolean;
+        confirmText: string;
+        isSubmitting: boolean;
+        error: string | null;
+        blockingTables: { model: string; rows: number }[];
+    }>({ isOpen: false, confirmText: "", isSubmitting: false, error: null, blockingTables: [] });
 
     const [overrideModal, setOverrideModal] = useState<{
         isOpen: boolean;
         topicId: string;
         topicTitle: string;
+        allowTopicPick: boolean;
         value: number;
         reason: string;
         isSubmitting: boolean;
@@ -117,6 +154,7 @@ export default function StudentDetailPage() {
         isOpen: false,
         topicId: "",
         topicTitle: "",
+        allowTopicPick: false,
         value: 0.5,
         reason: "",
         isSubmitting: false,
@@ -136,7 +174,7 @@ export default function StudentDetailPage() {
         isOpen: false,
         guardianName: "",
         guardianRelation: "legal guardian",
-        formVersion: "v1.0",
+        formVersion: "pilot-v1",
         signedAt: new Date().toISOString().slice(0, 10),
         notes: "",
         isSubmitting: false,
@@ -145,12 +183,14 @@ export default function StudentDetailPage() {
 
     const fetchStudent = useCallback(async () => {
         try {
-            const [studentRes, consentRes] = await Promise.allSettled([
+            const [studentRes, consentRes, subjectsRes] = await Promise.allSettled([
                 api.get(`/teacher-analytics/student/${id}`),
                 api.get(`/consent/student/${id}`),
+                api.get("/subjects"),
             ]);
             if (studentRes.status === "fulfilled") setStudent(studentRes.value.data);
             if (consentRes.status === "fulfilled") setConsentList(consentRes.value.data || []);
+            if (subjectsRes.status === "fulfilled") setSubjects(subjectsRes.value.data || []);
         } catch (e) {
             console.error(e);
         } finally {
@@ -159,12 +199,33 @@ export default function StudentDetailPage() {
     }, [id]);
 
     useEffect(() => {
-        if (user && id) fetchStudent();
-    }, [user, id, fetchStudent]);
+        if (!user || !id) return;
+        let cancelled = false;
+        Promise.allSettled([
+            api.get(`/teacher-analytics/student/${id}`),
+            api.get(`/consent/student/${id}`),
+            api.get("/subjects"),
+        ])
+            .then(([studentRes, consentRes, subjectsRes]) => {
+                if (cancelled) return;
+                if (studentRes.status === "fulfilled") setStudent(studentRes.value.data);
+                if (consentRes.status === "fulfilled") setConsentList(consentRes.value.data || []);
+                if (subjectsRes.status === "fulfilled") setSubjects(subjectsRes.value.data || []);
+            })
+            .catch((e) => console.error(e))
+            .finally(() => {
+                if (!cancelled) setLoading(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [user, id]);
 
     const handleExportData = async () => {
         if (!student) return;
         setExporting(true);
+        setActionError(null);
+        setActionNotice(null);
         try {
             const res = await api.get(`/consent/student/${id}/export`);
             const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: "application/json" });
@@ -174,10 +235,51 @@ export default function StudentDetailPage() {
             a.download = `student-${(student.name || "export").replace(/[^a-zA-Z0-9]/g, "_")}-data.json`;
             a.click();
             URL.revokeObjectURL(url);
-        } catch (err: any) {
-            alert(err?.response?.data?.message || "Failed to export student data.");
+            setActionNotice("Student data exported.");
+        } catch (err: unknown) {
+            const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+            setActionError(msg || "Failed to export student data.");
         } finally {
             setExporting(false);
+        }
+    };
+
+    const handleRevokeConsent = async () => {
+        setRevokeModal((p) => ({ ...p, isSubmitting: true, error: null }));
+        setActionNotice(null);
+        try {
+            await api.post(`/consent/student/${id}/revoke`);
+            setRevokeModal({ isOpen: false, isSubmitting: false, error: null });
+            setActionNotice("Guardian consent revoked. The student can no longer start new practice quizzes.");
+            await fetchStudent();
+        } catch (err: unknown) {
+            const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+            setRevokeModal((p) => ({
+                ...p,
+                isSubmitting: false,
+                error: msg || "Failed to revoke consent.",
+            }));
+        }
+    };
+
+    const handleEraseStudent = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (eraseModal.confirmText !== "ERASE") return;
+        setEraseModal((p) => ({ ...p, isSubmitting: true, error: null, blockingTables: [] }));
+        setActionNotice(null);
+        try {
+            await api.post(`/consent/student/${id}/erase`, { confirm: "ERASE" });
+            setEraseModal({ isOpen: false, confirmText: "", isSubmitting: false, error: null, blockingTables: [] });
+            setActionNotice("Student practice data erased and account anonymised. Consent record retained as proof.");
+            await fetchStudent();
+        } catch (err: unknown) {
+            const data = (err as { response?: { data?: { message?: string; tables?: { model: string; rows: number }[] } } })?.response?.data;
+            setEraseModal((p) => ({
+                ...p,
+                isSubmitting: false,
+                error: data?.message || "Failed to erase student data.",
+                blockingTables: Array.isArray(data?.tables) ? data.tables : [],
+            }));
         }
     };
 
@@ -192,11 +294,12 @@ export default function StudentDetailPage() {
             });
             setOverrideModal((prev) => ({ ...prev, isOpen: false, isSubmitting: false }));
             await fetchStudent();
-        } catch (err: any) {
+        } catch (err: unknown) {
+            const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
             setOverrideModal((prev) => ({
                 ...prev,
                 isSubmitting: false,
-                error: err?.response?.data?.message || "Failed to set target difficulty",
+                error: msg || "Failed to set target difficulty",
             }));
         }
     };
@@ -216,33 +319,42 @@ export default function StudentDetailPage() {
             });
             setConsentModal((prev) => ({ ...prev, isOpen: false, isSubmitting: false }));
             await fetchStudent();
-        } catch (err: any) {
+        } catch (err: unknown) {
+            const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
             setConsentModal((prev) => ({
                 ...prev,
                 isSubmitting: false,
-                error: err?.response?.data?.message || "Failed to record consent",
+                error: msg || "Failed to record consent",
             }));
         }
     };
 
     if (loading) {
         return (
-            <div className="flex items-center justify-center min-h-[60vh]">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            </div>
+            <MainLayout>
+                <div className="flex items-center justify-center min-h-[60vh]">
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                </div>
+            </MainLayout>
         );
     }
 
     if (!student) {
         return (
-            <div className="max-w-3xl mx-auto py-12 px-4 text-center">
-                <p className="text-muted-foreground">Student not found or unauthorized.</p>
-            </div>
+            <MainLayout>
+                <div className="max-w-3xl mx-auto py-12 px-4 text-center">
+                    <p className="text-muted-foreground">Student not found or unauthorized.</p>
+                </div>
+            </MainLayout>
         );
     }
 
     // Active consent check
     const activeConsent = consentList.find((c) => !c.revokedAt);
+    const isAdmin = user?.role === "ADMIN";
+    const allTopics = subjects.flatMap((s) =>
+        s.topics.map((t) => ({ id: t.id, title: t.title, subjectName: s.name })),
+    );
 
     // Group topic mastery by subject
     const bySubject: Record<string, typeof student.topicMastery> = {};
@@ -265,71 +377,127 @@ export default function StudentDetailPage() {
     const stats = student.stats;
 
     return (
-        <div className="max-w-5xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-6">
-            {/* Back navigation + Actions */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <button
-                    onClick={() => router.back()}
-                    className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
-                >
-                    <ArrowLeft className="h-4 w-4" />
-                    Back to Analytics Hub
-                </button>
-                <div className="flex items-center gap-2">
-                    <button
-                        onClick={handleExportData}
-                        disabled={exporting}
-                        className="flex items-center gap-1.5 px-4 py-2 bg-card border border-border rounded-xl text-sm font-semibold text-foreground hover:bg-muted transition-colors disabled:opacity-50"
-                        title="Download complete student export (JSON)"
-                    >
-                        <Download className="h-4 w-4 text-emerald-500" />
-                        {exporting ? "Exporting..." : "Export Data"}
-                    </button>
-                    <a
-                        href={`/dashboard/teacher/analytics/student/${id}/report`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex items-center gap-1.5 px-4 py-2 bg-card border border-border rounded-xl text-sm font-semibold text-foreground hover:bg-muted transition-colors"
-                    >
-                        <Printer className="h-4 w-4 text-primary" />
-                        Print Report
-                    </a>
+        <MainLayout>
+        <div className="max-w-5xl mx-auto p-6 sm:p-8 space-y-6">
+            <PageHeader
+                title={student.name || "Student Profile"}
+                description={student.email}
+                breadcrumbs={[
+                    { label: "Dashboard", href: "/dashboard" },
+                    { label: "Analytics Hub", href: "/dashboard/teacher/analytics" },
+                    { label: student.name || "Student" },
+                ]}
+                actions={
+                    <>
+                        <button
+                            onClick={handleExportData}
+                            disabled={exporting}
+                            className="flex items-center gap-1.5 px-4 py-2 bg-card border border-border rounded-xl text-sm font-semibold text-foreground hover:bg-muted transition-colors disabled:opacity-50"
+                            title="Download complete student export (JSON)"
+                        >
+                            <Download className="h-4 w-4 text-emerald-500" />
+                            {exporting ? "Exporting..." : "Export Data"}
+                        </button>
+                        <a
+                            href={`/dashboard/teacher/analytics/student/${id}/report`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-1.5 px-4 py-2 bg-card border border-border rounded-xl text-sm font-semibold text-foreground hover:bg-muted transition-colors"
+                        >
+                            <Printer className="h-4 w-4 text-primary" />
+                            Print Report
+                        </a>
+                    </>
+                }
+            />
+
+            {actionError && (
+                <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-xs text-destructive" role="alert">
+                    {actionError}
                 </div>
-            </div>
+            )}
+            {actionNotice && (
+                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-700 dark:text-emerald-300" role="status">
+                    {actionNotice}
+                </div>
+            )}
 
             {/* Guardian Consent Status Card */}
-            <div className="bg-card rounded-2xl border border-border p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
-                <div className="flex items-center gap-3.5">
-                    {activeConsent ? (
-                        <div className="h-11 w-11 rounded-2xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 shrink-0">
-                            <ShieldCheck className="h-6 w-6" />
+            <div className="bg-card rounded-2xl border border-border p-5 space-y-4 shadow-sm">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div className="flex items-center gap-3.5">
+                        {activeConsent ? (
+                            <div className="h-11 w-11 rounded-2xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 shrink-0">
+                                <ShieldCheck className="h-6 w-6" />
+                            </div>
+                        ) : (
+                            <div className="h-11 w-11 rounded-2xl bg-amber-500/10 flex items-center justify-center text-amber-600 shrink-0">
+                                <ShieldAlert className="h-6 w-6" />
+                            </div>
+                        )}
+                        <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-base font-semibold text-foreground">Parent / Guardian Consent</span>
+                                <span className={`text-xs px-2.5 py-0.5 rounded-full font-bold ${activeConsent ? 'bg-emerald-500/15 text-emerald-600' : 'bg-amber-500/15 text-amber-600'}`}>
+                                    {activeConsent ? 'Active & On File' : 'Consent Missing / Revoked'}
+                                </span>
+                            </div>
+                            <p className="text-xs text-muted-foreground mt-1">
+                                {activeConsent
+                                    ? `Authorized by ${activeConsent.guardianName} (${activeConsent.guardianRelation}, form ${activeConsent.formVersion}) on ${new Date(activeConsent.signedAt).toLocaleDateString()}`
+                                    : 'A parent or guardian consent record is required before a student can start adaptive practice sessions.'}
+                            </p>
                         </div>
-                    ) : (
-                        <div className="h-11 w-11 rounded-2xl bg-amber-500/10 flex items-center justify-center text-amber-600 shrink-0">
-                            <ShieldAlert className="h-6 w-6" />
-                        </div>
-                    )}
-                    <div>
-                        <div className="flex items-center gap-2">
-                            <span className="text-base font-semibold text-foreground">Parent / Guardian Consent</span>
-                            <span className={`text-xs px-2.5 py-0.5 rounded-full font-bold ${activeConsent ? 'bg-emerald-500/15 text-emerald-600' : 'bg-amber-500/15 text-amber-600'}`}>
-                                {activeConsent ? 'Active & On File' : 'Consent Missing / Revoked'}
-                            </span>
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1">
-                            {activeConsent
-                                ? `Authorized by ${activeConsent.guardianName} (${activeConsent.guardianRelation}) on ${new Date(activeConsent.signedAt).toLocaleDateString()}`
-                                : 'A parent or guardian consent record is required before a student can start adaptive practice sessions.'}
-                        </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {!activeConsent ? (
+                            <button
+                                onClick={() => setConsentModal((prev) => ({ ...prev, isOpen: true, error: null }))}
+                                className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-colors shadow-sm"
+                            >
+                                Record Guardian Consent
+                            </button>
+                        ) : (
+                            <button
+                                onClick={() => setRevokeModal({ isOpen: true, isSubmitting: false, error: null })}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs font-semibold hover:bg-amber-500/20 transition-colors"
+                            >
+                                <RotateCcw className="h-3.5 w-3.5" />
+                                Revoke Consent
+                            </button>
+                        )}
+                        {isAdmin && (
+                            <button
+                                onClick={() =>
+                                    setEraseModal({ isOpen: true, confirmText: "", isSubmitting: false, error: null, blockingTables: [] })
+                                }
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-destructive/40 bg-destructive/10 text-destructive text-xs font-semibold hover:bg-destructive/20 transition-colors"
+                            >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                Erase Student Data
+                            </button>
+                        )}
                     </div>
                 </div>
-                {!activeConsent && (
-                    <button
-                        onClick={() => setConsentModal((prev) => ({ ...prev, isOpen: true, error: null }))}
-                        className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-colors shrink-0 shadow-sm"
-                    >
-                        Record Guardian Consent
-                    </button>
+
+                {consentList.length > 0 && (
+                    <div className="border-t border-border pt-3 space-y-1.5">
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Consent History</p>
+                        {consentList.map((c) => (
+                            <div key={c.id} className="text-xs text-muted-foreground flex flex-wrap items-center justify-between gap-2">
+                                <span>
+                                    {c.guardianName} ({c.guardianRelation}) · {c.formVersion} · Signed {new Date(c.signedAt).toLocaleDateString()}
+                                </span>
+                                <span>
+                                    {c.erasedAt
+                                        ? `Erased ${new Date(c.erasedAt).toLocaleDateString()}`
+                                        : c.revokedAt
+                                            ? `Revoked ${new Date(c.revokedAt).toLocaleDateString()}`
+                                            : "Active"}
+                                </span>
+                            </div>
+                        ))}
+                    </div>
                 )}
             </div>
 
@@ -415,8 +583,8 @@ export default function StudentDetailPage() {
             </div>
 
             {/* Tab bar */}
-            <div className="flex gap-1 bg-muted/50 rounded-xl p-1 w-fit">
-                {(["mastery", "sessions", "mistakes"] as const).map((tab) => (
+            <div className="flex flex-wrap gap-1 bg-muted/50 rounded-xl p-1 w-fit">
+                {(["mastery", "sessions", "mistakes", "overrides"] as const).map((tab) => (
                     <button
                         key={tab}
                         onClick={() => setActiveTab(tab)}
@@ -429,68 +597,98 @@ export default function StudentDetailPage() {
                             ? "Topic Mastery"
                             : tab === "sessions"
                                 ? "Recent Scores"
-                                : "Mistake Log"}
+                                : tab === "mistakes"
+                                    ? "Mistake Log"
+                                    : "Overrides"}
                     </button>
                 ))}
             </div>
 
             {/* Tab: Topic Mastery */}
             {activeTab === "mastery" && (
-                <div className="bg-card rounded-2xl border border-border divide-y divide-border overflow-hidden">
-                    {Object.entries(bySubject).map(([subject, topics]) => (
-                        <div key={subject}>
-                            <div className="px-5 py-3 bg-muted/30 flex items-center gap-2">
-                                <BookOpen className="h-4 w-4 text-primary" />
-                                <h3 className="font-semibold text-sm text-foreground">
-                                    {subject}
-                                </h3>
-                                <span className="ml-auto text-xs text-muted-foreground">
-                                    {topics.length} topics
-                                </span>
-                            </div>
-                            {topics.map((m) => (
-                                <div
-                                    key={m.topic.title}
-                                    className="px-5 py-3 flex items-center gap-3 flex-wrap sm:flex-nowrap"
-                                >
-                                    <div className="w-52 shrink-0">
-                                        <p className="text-sm font-medium text-foreground truncate">
-                                            {m.topic.title}
-                                        </p>
-                                        {m.targetDifficulty !== undefined && (
-                                            <p className="text-[11px] text-primary font-medium">
-                                                Target: {Math.round(m.targetDifficulty * 100)}%
-                                            </p>
-                                        )}
-                                    </div>
-                                    <MasteryBar value={m.masteryProbability} />
-                                    <button
-                                        onClick={() =>
-                                            setOverrideModal({
-                                                isOpen: true,
-                                                topicId: m.topic.id,
-                                                topicTitle: m.topic.title,
-                                                value: m.targetDifficulty ?? 0.5,
-                                                reason: "",
-                                                isSubmitting: false,
-                                                error: null,
-                                            })
-                                        }
-                                        className="ml-auto flex items-center gap-1.5 px-3 py-1 bg-muted/60 hover:bg-primary/10 hover:text-primary text-muted-foreground rounded-lg text-xs font-medium transition-colors shrink-0"
-                                        title="Adjust target difficulty for adaptive practice"
-                                    >
-                                        <Sliders className="h-3.5 w-3.5" />
-                                        Override Target
-                                    </button>
-                                </div>
-                            ))}
-                        </div>
-                    ))}
-                    {Object.keys(bySubject).length === 0 && (
-                        <div className="py-10 text-center text-muted-foreground text-sm">
-                            No topic mastery data yet.
+                <div className="space-y-4">
+                    {allTopics.length > 0 && (
+                        <div className="flex justify-end">
+                            <button
+                                onClick={() =>
+                                    setOverrideModal({
+                                        isOpen: true,
+                                        topicId: allTopics[0].id,
+                                        topicTitle: `${allTopics[0].subjectName} / ${allTopics[0].title}`,
+                                        allowTopicPick: true,
+                                        value: 0.5,
+                                        reason: "",
+                                        isSubmitting: false,
+                                        error: null,
+                                    })
+                                }
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-card text-xs font-semibold text-foreground hover:bg-muted transition-colors"
+                            >
+                                <Sliders className="h-3.5 w-3.5 text-primary" />
+                                Set Target Difficulty for Any Topic
+                            </button>
                         </div>
                     )}
+                    <div className="bg-card rounded-2xl border border-border divide-y divide-border overflow-hidden">
+                        {Object.entries(bySubject).map(([subject, topics]) => (
+                            <div key={subject}>
+                                <div className="px-5 py-3 bg-muted/30 flex items-center gap-2">
+                                    <BookOpen className="h-4 w-4 text-primary" />
+                                    <h3 className="font-semibold text-sm text-foreground">
+                                        {subject}
+                                    </h3>
+                                    <span className="ml-auto text-xs text-muted-foreground">
+                                        {topics.length} topics
+                                    </span>
+                                </div>
+                                {topics.map((m) => {
+                                    const currentTarget = m.targetDifficulty ?? m.difficultyState;
+                                    return (
+                                        <div
+                                            key={m.topic.id}
+                                            className="px-5 py-3 flex items-center gap-3 flex-wrap sm:flex-nowrap"
+                                        >
+                                            <div className="w-52 shrink-0">
+                                                <p className="text-sm font-medium text-foreground truncate">
+                                                    {m.topic.title}
+                                                </p>
+                                                {currentTarget !== undefined && (
+                                                    <p className="text-[11px] text-primary font-medium">
+                                                        Target: {Math.round(currentTarget * 100)}%
+                                                    </p>
+                                                )}
+                                            </div>
+                                            <MasteryBar value={m.masteryProbability} />
+                                            <button
+                                                onClick={() =>
+                                                    setOverrideModal({
+                                                        isOpen: true,
+                                                        topicId: m.topic.id,
+                                                        topicTitle: m.topic.title,
+                                                        allowTopicPick: false,
+                                                        value: currentTarget ?? 0.5,
+                                                        reason: "",
+                                                        isSubmitting: false,
+                                                        error: null,
+                                                    })
+                                                }
+                                                className="ml-auto flex items-center gap-1.5 px-3 py-1 bg-muted/60 hover:bg-primary/10 hover:text-primary text-muted-foreground rounded-lg text-xs font-medium transition-colors shrink-0"
+                                                title="Adjust target difficulty for adaptive practice"
+                                            >
+                                                <Sliders className="h-3.5 w-3.5" />
+                                                Override Target
+                                            </button>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        ))}
+                        {Object.keys(bySubject).length === 0 && (
+                            <div className="py-10 text-center text-muted-foreground text-sm">
+                                No topic mastery data yet. You can still set a starting target difficulty above.
+                            </div>
+                        )}
+                    </div>
                 </div>
             )}
 
@@ -579,6 +777,41 @@ export default function StudentDetailPage() {
                 </div>
             )}
 
+            {/* Tab: Difficulty Overrides */}
+            {activeTab === "overrides" && (
+                <div className="bg-card rounded-2xl border border-border divide-y divide-border overflow-hidden">
+                    {(!student.studentInterventions || student.studentInterventions.length === 0) ? (
+                        <div className="py-10 text-center text-muted-foreground text-sm">
+                            No difficulty overrides recorded yet.
+                        </div>
+                    ) : (
+                        student.studentInterventions.map((ov) => {
+                            let details: { previous?: number; forced?: number } = {};
+                            try {
+                                if (ov.overrideDetails) details = JSON.parse(ov.overrideDetails);
+                            } catch { }
+                            return (
+                                <div key={ov.id} className="px-5 py-4 space-y-1">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <p className="text-sm font-semibold text-foreground">
+                                            Target Difficulty:{" "}
+                                            {details.previous !== undefined ? `${Math.round(details.previous * 100)}%` : "—"} →{" "}
+                                            {details.forced !== undefined ? `${Math.round(details.forced * 100)}%` : "—"}
+                                        </p>
+                                        <span className="text-xs text-muted-foreground">
+                                            {new Date(ov.createdAt).toLocaleString()} · {ov.teacher?.name || "Teacher"}
+                                        </span>
+                                    </div>
+                                    {ov.feedback && (
+                                        <p className="text-xs text-muted-foreground">Reason: {ov.feedback}</p>
+                                    )}
+                                </div>
+                            );
+                        })
+                    )}
+                </div>
+            )}
+
             {/* Modal: Target Difficulty Override */}
             {overrideModal.isOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4">
@@ -600,10 +833,38 @@ export default function StudentDetailPage() {
                             </button>
                         </div>
 
-                        <p className="text-xs text-muted-foreground mb-4">
-                            Topic: <strong className="text-foreground">{overrideModal.topicTitle}</strong>.
-                            Adjust the difficulty baseline for future adaptive quizzes.
-                        </p>
+                        {overrideModal.allowTopicPick ? (
+                            <div className="mb-4">
+                                <label className="block text-xs font-medium text-foreground mb-1">
+                                    Topic <span className="text-red-500">*</span>
+                                </label>
+                                <select
+                                    value={overrideModal.topicId}
+                                    onChange={(e) => {
+                                        const picked = allTopics.find((t) => t.id === e.target.value);
+                                        const existing = student.topicMastery.find((m) => m.topic.id === e.target.value);
+                                        setOverrideModal((p) => ({
+                                            ...p,
+                                            topicId: e.target.value,
+                                            topicTitle: picked ? `${picked.subjectName} / ${picked.title}` : "",
+                                            value: existing?.targetDifficulty ?? existing?.difficultyState ?? 0.5,
+                                        }));
+                                    }}
+                                    className="w-full px-3 py-2 text-xs bg-muted/40 border border-border rounded-xl text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
+                                >
+                                    {allTopics.map((t) => (
+                                        <option key={t.id} value={t.id}>
+                                            {t.subjectName} / {t.title}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        ) : (
+                            <p className="text-xs text-muted-foreground mb-4">
+                                Topic: <strong className="text-foreground">{overrideModal.topicTitle}</strong>.
+                                Adjust the difficulty baseline for future adaptive quizzes. Later student answers will continue adjusting it.
+                            </p>
+                        )}
 
                         <form onSubmit={handleSaveDifficulty} className="space-y-4">
                             <div>
@@ -716,7 +977,7 @@ export default function StudentDetailPage() {
                         </div>
 
                         <p className="text-xs text-muted-foreground mb-4">
-                            Record verified parental/guardian permission for FERPA/COPPA compliance and personalized AI tracking for <strong className="text-foreground">{student.name}</strong>.
+                            Record a signed parent/guardian consent form for <strong className="text-foreground">{student.name}</strong> to take supervised adaptive practice quizzes from teacher-reviewed questions.
                         </p>
 
                         <form onSubmit={handleRecordConsent} className="space-y-3">
@@ -749,7 +1010,7 @@ export default function StudentDetailPage() {
                                         onChange={(e) =>
                                             setConsentModal((p) => ({
                                                 ...p,
-                                                guardianRelation: e.target.value as any,
+                                                guardianRelation: e.target.value as "mother" | "father" | "legal guardian",
                                             }))
                                         }
                                         className="w-full px-3 py-2 text-xs bg-muted/40 border border-border rounded-xl text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
@@ -848,6 +1109,123 @@ export default function StudentDetailPage() {
                     </div>
                 </div>
             )}
+
+            {/* Modal: Revoke Guardian Consent */}
+            {revokeModal.isOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4">
+                    <div className="bg-card border border-border rounded-2xl p-6 shadow-xl w-full max-w-md space-y-4">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <ShieldAlert className="h-5 w-5 text-amber-600" />
+                                <h3 className="font-semibold text-foreground text-base">Revoke Guardian Consent</h3>
+                            </div>
+                            <button
+                                onClick={() => setRevokeModal({ isOpen: false, isSubmitting: false, error: null })}
+                                className="text-muted-foreground hover:text-foreground"
+                            >
+                                <X className="h-5 w-5" />
+                            </button>
+                        </div>
+                        <p className="text-xs text-muted-foreground leading-relaxed">
+                            Revoking consent immediately stops <strong className="text-foreground">{student.name}</strong> from starting new practice quizzes. Existing records stay on file until an administrator runs erasure.
+                        </p>
+                        {revokeModal.error && (
+                            <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-xs text-red-600 dark:text-red-400">
+                                {revokeModal.error}
+                            </div>
+                        )}
+                        <div className="flex justify-end gap-2">
+                            <button
+                                type="button"
+                                onClick={() => setRevokeModal({ isOpen: false, isSubmitting: false, error: null })}
+                                className="px-4 py-2 text-xs font-medium rounded-xl border border-border text-foreground hover:bg-muted transition-colors"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                disabled={revokeModal.isSubmitting}
+                                onClick={handleRevokeConsent}
+                                className="px-4 py-2 text-xs font-semibold rounded-xl bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-50 inline-flex items-center gap-1.5"
+                            >
+                                {revokeModal.isSubmitting && <Loader2 className="h-3 w-3 animate-spin" />}
+                                Confirm Revoke
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Modal: Admin Erase Student Data */}
+            {eraseModal.isOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4">
+                    <div className="bg-card border border-destructive/40 rounded-2xl p-6 shadow-xl w-full max-w-md space-y-4">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <Trash2 className="h-5 w-5 text-destructive" />
+                                <h3 className="font-semibold text-foreground text-base">Erase Student Data</h3>
+                            </div>
+                            <button
+                                onClick={() =>
+                                    setEraseModal({ isOpen: false, confirmText: "", isSubmitting: false, error: null, blockingTables: [] })
+                                }
+                                className="text-muted-foreground hover:text-foreground"
+                            >
+                                <X className="h-5 w-5" />
+                            </button>
+                        </div>
+                        <p className="text-xs text-muted-foreground leading-relaxed">
+                            This action is <strong className="text-foreground">irreversible</strong>. It deletes practice sessions, answers, mastery records, notes, and anonymises <strong className="text-foreground">{student.name}</strong>&apos;s account. Only the consent record is retained as proof.
+                        </p>
+                        <form onSubmit={handleEraseStudent} className="space-y-3">
+                            <div>
+                                <label className="block text-xs font-medium text-foreground mb-1">
+                                    Type <strong>ERASE</strong> to confirm
+                                </label>
+                                <input
+                                    type="text"
+                                    value={eraseModal.confirmText}
+                                    onChange={(e) => setEraseModal((p) => ({ ...p, confirmText: e.target.value }))}
+                                    placeholder="ERASE"
+                                    className="w-full px-3 py-2 text-xs bg-muted/40 border border-border rounded-xl text-foreground focus:outline-none focus:ring-2 focus:ring-destructive/30"
+                                />
+                            </div>
+                            {eraseModal.error && (
+                                <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-xl text-xs text-destructive space-y-1">
+                                    <p>{eraseModal.error}</p>
+                                    {eraseModal.blockingTables.length > 0 && (
+                                        <ul className="list-disc list-inside pt-1">
+                                            {eraseModal.blockingTables.map((t) => (
+                                                <li key={t.model}>{t.model}: {t.rows} row(s)</li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                </div>
+                            )}
+                            <div className="flex justify-end gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setEraseModal({ isOpen: false, confirmText: "", isSubmitting: false, error: null, blockingTables: [] })
+                                    }
+                                    className="px-4 py-2 text-xs font-medium rounded-xl border border-border text-foreground hover:bg-muted transition-colors"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={eraseModal.isSubmitting || eraseModal.confirmText !== "ERASE"}
+                                    className="px-4 py-2 text-xs font-semibold rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90 disabled:opacity-50 inline-flex items-center gap-1.5"
+                                >
+                                    {eraseModal.isSubmitting && <Loader2 className="h-3 w-3 animate-spin" />}
+                                    Erase Permanently
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </div>
+        </MainLayout>
     );
 }

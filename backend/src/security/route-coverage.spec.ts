@@ -12,6 +12,8 @@ import { collectRoutes } from './route-inventory';
  */
 const PUBLIC_ROUTES = [
   'GET /',                              // hello/health
+  'GET /health',                        // readiness/healthcheck (no secrets or user data)
+  'GET /health/ready',                  // database connectivity readiness check (no secrets or user data)
   'POST /auth/login',                   // credentials are the authentication
   'POST /auth/register',                // creates STUDENT accounts only, rate limited
   'GET /global-verification/:hash',     // public credential lookup by hash (reviewed: returns skill and an anonymous hash)
@@ -51,14 +53,20 @@ describe('route coverage', () => {
       ['POST', '/classroom/session/start'], ['POST', '/classroom/lesson-plan/generate'], ['PUT', '/classroom/lesson-plan/:id/publish'],
       ['POST', '/classroom/worksheet/generate'], ['PUT', '/classroom/worksheet/:id/publish'],
       ['PUT', '/content-gen/publish/:draftId'], ['POST', '/content-gen/generate'], ['POST', '/assessment-intelligence/assign'],
+      ['POST', '/subjects'], ['POST', '/subjects/:id/topics'],
+      ['GET', '/practice/bank/:topicId'], ['POST', '/practice/bank/:topicId'], ['POST', '/practice/bank/import'], ['DELETE', '/practice/bank/questions/:questionId'],
+      ['GET', '/teacher-analytics/pilot-report/:topicId'],
+      ['DELETE', '/teacher/classes/:id/students/:studentId'], ['DELETE', '/teacher/classes/:id'],
     ]) {
       expect(find(m, p)?.roles).toEqual(staff);
     }
     // seeding the badge catalogue is an admin action; the forum is behind its own switch
     expect(find('POST', '/gamification/seed-badges')?.roles).toEqual(['ADMIN']);
     for (const r of routes.filter((x) => x.path.startsWith('/forum'))) expect(r.guards).toContain('ForumFeatureGuard');
-    // the AI-sending evaluation route also needs the AI switch
+    // the AI-sending evaluation, report, and assessment start routes also need the AI switch
     expect(find('POST', '/assessment-intelligence/evaluate/:id')?.guards).toContain('AiFeaturesGuard');
+    expect(find('GET', '/analytics/ai-report')?.guards).toContain('AiFeaturesGuard');
+    expect(find('POST', '/assessment/start')?.guards).toContain('AiFeaturesGuard');
   });
 
   it('has no controller class that exists in the code but is silently not registered', () => {

@@ -13,6 +13,7 @@ class PingDto {
 @Controller('ping')
 class PingController {
   @Get() ping() { return { ok: true }; }
+  @Get('boom') boom() { throw new Error('internal-secret-crash'); }
   @Post() create(@Body() body: PingDto) { return { received: body }; }
 }
 
@@ -73,6 +74,20 @@ describe('configureApp (what the real server uses)', () => {
     expect(res.status).toBe(201);
     expect(res.body.received).toEqual({ msg: 'hello' });
     expect(res.body.received.maliciousExtraField).toBeUndefined();
+    await app.close();
+  });
+
+  it('sets x-request-id and sanitizes unexpected 500 errors through AllExceptionsFilter', async () => {
+    const app = await build({});
+    const res = await request(app.getHttpServer()).get('/ping/boom').set('x-request-id', 'trace-99');
+    expect(res.status).toBe(500);
+    expect(res.headers['x-request-id']).toBe('trace-99');
+    expect(res.body).toMatchObject({
+      statusCode: 500,
+      message: 'Internal server error',
+      requestId: 'trace-99',
+    });
+    expect(JSON.stringify(res.body)).not.toContain('internal-secret-crash');
     await app.close();
   });
 });

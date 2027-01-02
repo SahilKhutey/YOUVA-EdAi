@@ -5,6 +5,8 @@ import { useAuth } from "@/context/AuthContext";
 import api from "@/lib/axios";
 import { useRouter } from "next/navigation";
 import MainLayout from "@/app/components/MainLayout";
+import { PageHeader } from "@/components/ui/page-header";
+import { EmptyState } from "@/components/ui/empty-state";
 import { BookOpen, ArrowRight, Loader2, AlertCircle } from "lucide-react";
 
 interface Subject {
@@ -28,41 +30,44 @@ export default function SubjectsPage() {
   }, [authLoading, user, router]);
 
   useEffect(() => {
-    if (user) {
-      fetchSubjects();
-    }
+    if (!user) return;
+    let cancelled = false;
+    const load = async () => {
+      try {
+        setLoading(true);
+        const response = await api.get("/subjects");
+        if (!cancelled) {
+          setSubjects(response.data);
+          setError(null);
+        }
+      } catch (err: unknown) {
+        console.error("Failed to fetch subjects:", err);
+        if (!cancelled) setError("Failed to load subjects. Please try again later.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
   }, [user]);
-
-  const fetchSubjects = async () => {
-    try {
-      setLoading(true);
-      const response = await api.get("/subjects");
-      setSubjects(response.data);
-      setError(null);
-    } catch (err: any) {
-      console.error("Failed to fetch subjects:", err);
-      setError("Failed to load subjects. Please try again later.");
-    } finally {
-      setLoading(false);
-    }
-  };
 
   return (
     <MainLayout>
-      <div className="p-6 sm:p-8 max-w-7xl mx-auto">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-foreground">
-              Curriculum Subjects
-            </h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              Explore mastery tracks, adaptive quizzes, and curriculum lessons.
-            </p>
-          </div>
-        </div>
+      <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-8">
+        <PageHeader
+          title="Curriculum Subjects"
+          description="Explore mastery tracks, adaptive quizzes, and curriculum lessons."
+          icon={BookOpen}
+          breadcrumbs={[
+            { label: "Dashboard", href: "/dashboard" },
+            { label: "My Subjects" },
+          ]}
+        />
 
         {error && (
-          <div className="mb-6 rounded-2xl bg-destructive/10 p-4 border border-destructive/20 flex items-start gap-3">
+          <div className="rounded-2xl bg-destructive/10 p-4 border border-destructive/20 flex items-start gap-3">
             <AlertCircle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
             <div className="text-sm text-destructive">
               <p className="font-semibold">Unable to load subjects</p>
@@ -77,13 +82,11 @@ export default function SubjectsPage() {
             <p className="text-sm">Loading curriculum subjects...</p>
           </div>
         ) : subjects.length === 0 && !error ? (
-          <div className="rounded-2xl border border-dashed border-border bg-card/50 p-12 text-center">
-            <BookOpen className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-            <h3 className="text-base font-semibold text-foreground">No subjects found</h3>
-            <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
-              Curriculum content will appear here once configured by administrators or teachers.
-            </p>
-          </div>
+          <EmptyState
+            icon={BookOpen}
+            title="No subjects found"
+            description="Curriculum content will appear here once configured by administrators or teachers."
+          />
         ) : (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {subjects.map((subject) => (

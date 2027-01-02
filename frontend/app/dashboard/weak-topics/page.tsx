@@ -1,7 +1,10 @@
 "use client";
 
 import MainLayout from "@/app/components/MainLayout";
-import { AlertCircle, ArrowRight, BarChart2, BookOpen, CheckCircle2 } from "lucide-react";
+import { PageHeader } from "@/components/ui/page-header";
+import { EmptyState } from "@/components/ui/empty-state";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { AlertCircle, ArrowRight, BookOpen, CheckCircle2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import api from "@/lib/axios";
 import { useRouter } from "next/navigation";
@@ -36,40 +39,36 @@ export default function WeakTopicsPage() {
   return (
     <MainLayout>
       <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-foreground">
-              Weak Topics Analysis
-            </h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              Focus your practice where adaptive mastery indicates you need improvement.
-            </p>
-          </div>
-        </div>
+        <PageHeader
+          title="Weak Topics Analysis"
+          description="Focus your practice where adaptive mastery indicates you need improvement."
+          icon={AlertCircle}
+          breadcrumbs={[
+            { label: "Dashboard", href: "/dashboard" },
+            { label: "Weak Topics" },
+          ]}
+        />
 
         {loading ? (
           <div className="flex items-center justify-center h-64">
             <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" />
           </div>
         ) : topics.length === 0 ? (
-          <div className="bg-card rounded-2xl shadow-sm border border-border p-12 text-center flex flex-col items-center">
-            <div className="w-16 h-16 bg-emerald-500/10 text-emerald-600 rounded-2xl flex items-center justify-center mb-4">
-              <CheckCircle2 className="h-8 w-8" />
-            </div>
-            <h3 className="text-lg font-semibold text-foreground">
-              Great Job!
-            </h3>
-            <p className="text-muted-foreground text-sm mt-2 max-w-md">
-              You do not have any critical weak areas right now. All active topics are above the 60% mastery threshold!
-            </p>
-            <button
-              onClick={() => router.push("/dashboard/subjects")}
-              className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors shadow-sm"
-            >
-              <BookOpen className="h-4 w-4" />
-              Explore More Topics
-            </button>
-          </div>
+          <EmptyState
+            icon={CheckCircle2}
+            title="Great Job!"
+            description="You do not have any critical weak areas right now. All active topics are above the 60% mastery threshold!"
+            action={
+              <button
+                type="button"
+                onClick={() => router.push("/dashboard/subjects")}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors shadow-sm"
+              >
+                <BookOpen className="h-4 w-4" />
+                Explore More Topics
+              </button>
+            }
+          />
         ) : (
           <div className="grid gap-4">
             {topics.map((item, index) => (
@@ -107,9 +106,9 @@ export default function WeakTopicsPage() {
                     <h3 className="font-semibold text-lg text-foreground">
                       {item.topic}
                     </h3>
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-muted text-muted-foreground border border-border">
+                    <StatusBadge tone="neutral">
                       {item.subject}
-                    </span>
+                    </StatusBadge>
                   </div>
                   <p className="text-xs text-amber-600 dark:text-amber-400 font-medium flex items-center justify-center md:justify-start gap-1.5">
                     <AlertCircle className="h-3.5 w-3.5" />

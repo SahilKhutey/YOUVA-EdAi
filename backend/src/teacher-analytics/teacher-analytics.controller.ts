@@ -40,6 +40,11 @@ export class TeacherAnalyticsController {
         return this.service.getStudentDetail(studentId);
     }
 
+    @Get('pilot-report/:topicId')
+    async getPilotReport(@Request() req: any, @Param('topicId') topicId: string) {
+        return this.service.getPilotReport(topicId, await this.scope.getScopedStudentIds(req.user.id));
+    }
+
     @Get('content-performance')
     getContentPerformance(@Request() req: any) {
         return this.service.getContentPerformance(req.user.userId);

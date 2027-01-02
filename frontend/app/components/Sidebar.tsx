@@ -1,140 +1,157 @@
 "use client";
 
 import Link from "next/link";
-import { forumEnabled } from "@/lib/features.mjs";
 import { usePathname } from "next/navigation";
 import {
-  LayoutDashboard,
-  BookOpen,
-  Clock,
   AlertCircle,
+  BarChart2,
+  BookOpen,
+  Calendar,
+  ClipboardCheck,
+  Clock,
   FileText,
+  LayoutDashboard,
+  Library,
+  Megaphone,
+  MessageSquare,
   Settings,
   Sparkles,
-  BarChart2,
-  Wand2,
-  MessageSquare,
-  Trophy,
-  Calendar,
   Target,
-  Megaphone,
-  Zap,
-  ShieldCheck,
-  Briefcase
+  TrendingUp,
+  Trophy,
+  User,
+  Users,
+  Wand2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
+import { forumEnabled } from "@/lib/features.mjs";
+import { aiMentorEnabled } from "@/lib/practice-errors.mjs";
+import { getNavSections } from "@/lib/navigation.mjs";
 import ThemeToggle from "./ThemeToggle";
 
-// Fallback for cn if lib/utils doesn't exist yet, I'll assume standard shadcn structure or create it.
-// Actually, I should probably check if lib/utils exists. `list_dir` showed `lib` folder.
-// I'll assume it's there or I will define a local helper.
+const ICON_MAP: Record<string, React.ElementType> = {
+  AlertCircle,
+  BarChart2,
+  BookOpen,
+  Calendar,
+  ClipboardCheck,
+  Clock,
+  FileText,
+  LayoutDashboard,
+  Library,
+  Megaphone,
+  MessageSquare,
+  Settings,
+  Sparkles,
+  Target,
+  TrendingUp,
+  Trophy,
+  User,
+  Users,
+  Wand2,
+};
 
-const studentNavItems = [
-  { name: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
-  { name: "Focus Workspace", icon: Zap, href: "/dashboard/focus" },
-  { name: "My Subjects", icon: BookOpen, href: "/dashboard/subjects" },
-  { name: "AI Progress Report", icon: Sparkles, href: "/dashboard/report" },
-  { name: "Recent Sessions", icon: Clock, href: "/dashboard/sessions" },
-  { name: "Weak Topics", icon: AlertCircle, href: "/dashboard/weak-topics" },
-  { name: "Mock Tests", icon: FileText, href: "/dashboard/mock-tests" },
-  { name: "Project Assessment", icon: Briefcase, href: "/dashboard/assessment/project" },
-  { name: "Credential Wallet", icon: ShieldCheck, href: "/dashboard/credentials" },
-  ...(forumEnabled(process.env.NEXT_PUBLIC_ENABLE_FORUM)
-    ? [{ name: "Discussion", icon: MessageSquare, href: "/dashboard/discussion" }]
-    : []),
-  { name: "Leaderboard", icon: Trophy, href: "/dashboard/leaderboard" },
-  { name: "Schedule", icon: Calendar, href: "/dashboard/schedule" },
-  { name: "Goals", icon: Target, href: "/dashboard/goals" },
-  { name: "Settings", icon: Settings, href: "/dashboard/settings" },
-];
-
-const teacherNavItems = [
-  { name: "Analytics Hub", icon: BarChart2, href: "/dashboard/teacher/analytics" },
-  { name: "AI Content Studio", icon: Wand2, href: "/dashboard/teacher/content-gen" },
-  { name: "Announcements", icon: Megaphone, href: "/dashboard/teacher/announcements" },
-];
-
-function NavLink({ href, icon: Icon, name, isActive }: {
+function NavLink({
+  href,
+  iconName,
+  name,
+  isActive,
+  onNavigate,
+}: {
   href: string;
-  icon: React.ElementType;
+  iconName: string;
   name: string;
   isActive: boolean;
+  onNavigate?: () => void;
 }) {
+  const Icon = ICON_MAP[iconName] || BookOpen;
   return (
     <Link
       href={href}
+      onClick={onNavigate}
+      aria-current={isActive ? "page" : undefined}
       className={cn(
-        "flex items-center gap-3 px-4 py-2.5 rounded-r-full transition-all duration-200 group mr-4",
+        "flex items-center gap-3 px-4 py-2 rounded-r-full transition-colors mr-3 text-sm",
         isActive
-          ? "bg-[#E2E8F0] clay-active text-primary font-semibold"
-          : "text-muted-foreground hover:bg-muted/50 hover:text-foreground font-medium",
+          ? "bg-primary/10 text-primary font-semibold"
+          : "text-muted-foreground hover:bg-muted/60 hover:text-foreground font-medium",
       )}
     >
       <Icon
         className={cn(
-          "h-5 w-5",
-          isActive
-            ? "text-primary fill-primary/20"
-            : "text-muted-foreground group-hover:text-foreground",
+          "h-4 w-4 shrink-0",
+          isActive ? "text-primary" : "text-muted-foreground",
         )}
+        aria-hidden="true"
       />
-      <span className="text-sm">{name}</span>
+      <span className="truncate">{name}</span>
     </Link>
   );
 }
 
-export default function Sidebar() {
+export default function Sidebar({
+  mobile = false,
+  onNavigate,
+}: {
+  mobile?: boolean;
+  onNavigate?: () => void;
+}) {
   const pathname = usePathname();
   const { user } = useAuth();
-  const isTeacher = user?.role === "TEACHER" || user?.role === "ADMIN";
+  const isStaff = user?.role === "TEACHER" || user?.role === "ADMIN";
+  const aiOn = aiMentorEnabled(process.env.NEXT_PUBLIC_ENABLE_AI_MENTOR);
+  const forumOn = forumEnabled(process.env.NEXT_PUBLIC_ENABLE_FORUM);
+
+  const sections = getNavSections({ isStaff, aiOn, forumOn });
 
   return (
-    <aside className="hidden md:flex w-[240px] h-full bg-[#F8F9FA] dark:bg-background flex-col fixed top-[64px] bottom-0 left-0 overflow-y-auto z-40 border-r border-border/50">
-      <div className="pt-4 pb-2 space-y-0.5">
-        {studentNavItems.map((item) => (
-          <NavLink
-            key={item.name}
-            href={item.href}
-            icon={item.icon}
-            name={item.name}
-            isActive={pathname === item.href}
-          />
+    <aside
+      aria-label="Primary navigation"
+      className={cn(
+        "w-[240px] bg-card flex-col overflow-y-auto z-40 border-r border-border",
+        mobile ? "flex h-full" : "hidden md:flex fixed top-[64px] bottom-0 left-0",
+      )}
+    >
+      <div className="py-4 space-y-5 flex-1">
+        {sections.map((section) => (
+          <div key={section.id} className="space-y-0.5">
+            <p className="px-4 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground mb-1.5">
+              {section.title}
+            </p>
+            {section.items.map((item) => {
+              const isActive =
+                item.href === "/dashboard"
+                  ? pathname === "/dashboard"
+                  : pathname === item.href || pathname.startsWith(`${item.href}/`);
+              return (
+                <NavLink
+                  key={item.id}
+                  href={item.href}
+                  iconName={item.icon}
+                  name={item.name}
+                  isActive={isActive}
+                  onNavigate={onNavigate}
+                />
+              );
+            })}
+          </div>
         ))}
       </div>
 
-      {/* Teacher / Admin section */}
-      {isTeacher && (
-        <div className="pt-4 pb-2 border-t border-border/50 space-y-0.5 mt-2">
-          <p className="px-5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground mb-2">
-            Teacher Tools
-          </p>
-          {teacherNavItems.map((item) => (
-            <NavLink
-              key={item.name}
-              href={item.href}
-              icon={item.icon}
-              name={item.name}
-              isActive={pathname.startsWith(item.href)}
-            />
-          ))}
-        </div>
-      )}
-
       {/* Footer: Theme toggle + shortcuts hint */}
-      <div className="p-4 border-t border-border mt-auto space-y-2">
+      <div className="p-4 border-t border-border space-y-2">
         <div className="flex items-center justify-between px-1">
           <span className="text-xs text-muted-foreground">Theme</span>
           <ThemeToggle />
         </div>
         <button
+          type="button"
           onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "?" }))}
-          className="w-full flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-muted transition-colors group"
+          className="w-full flex items-center justify-between px-2 py-1.5 rounded-lg hover:bg-muted transition-colors"
         >
-          <span className="text-xs text-muted-foreground group-hover:text-foreground transition-colors">
-            Keyboard shortcuts
-          </span>
-          <kbd className="inline-flex items-center justify-center h-5 w-5 bg-muted border border-border rounded text-[10px] font-mono font-bold text-muted-foreground">
+          <span className="text-xs text-muted-foreground">Keyboard shortcuts</span>
+          <kbd className="inline-flex items-center justify-center h-5 min-w-[20px] px-1 bg-muted border border-border rounded text-[10px] font-mono font-bold text-muted-foreground">
             ?
           </kbd>
         </button>

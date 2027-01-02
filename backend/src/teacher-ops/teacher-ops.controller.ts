@@ -3,12 +3,14 @@ import {
   Get,
   Post,
   Put,
+  Delete,
   Body,
   Param,
   Req,
   UseGuards,
   HttpCode,
   HttpStatus,
+  BadRequestException,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
@@ -165,7 +167,7 @@ export class TeacherOpsController {
   }
 
   /**
-   * Enroll Students into Class
+   * Enroll Students into Class (by student IDs and/or exact email addresses)
    */
   @Post('classes/:id/enroll')
   @HttpCode(HttpStatus.OK)
@@ -176,7 +178,37 @@ export class TeacherOpsController {
   ) {
     await this.scopeAuth.assertTeacherClassScope(req.user.id, classId);
 
-    const enrollmentPromises = dto.studentIds.map((studentId) =>
+    const uniqueIds = [...new Set((dto.studentIds ?? []).map((id) => id.trim()).filter(Boolean))];
+    const uniqueEmails = [...new Set((dto.emails ?? []).map((e) => e.trim().toLowerCase()).filter(Boolean))];
+    if (uniqueIds.length === 0 && uniqueEmails.length === 0) {
+      throw new BadRequestException('Provide at least one student ID or email address.');
+    }
+
+    const matchedIds = new Set<string>();
+
+    if (uniqueIds.length > 0) {
+      const byId = await this.prisma.user.findMany({
+        where: { id: { in: uniqueIds }, role: Role.STUDENT },
+        select: { id: true },
+      });
+      if (byId.length !== uniqueIds.length) {
+        throw new BadRequestException('All enrolled entries must belong to existing STUDENT accounts.');
+      }
+      byId.forEach((s) => matchedIds.add(s.id));
+    }
+
+    if (uniqueEmails.length > 0) {
+      const byEmail = await this.prisma.user.findMany({
+        where: { email: { in: uniqueEmails }, role: Role.STUDENT },
+        select: { id: true, email: true },
+      });
+      if (byEmail.length !== uniqueEmails.length) {
+        throw new BadRequestException('All enrolled entries must belong to existing STUDENT accounts.');
+      }
+      byEmail.forEach((s) => matchedIds.add(s.id));
+    }
+
+    const enrollmentPromises = [...matchedIds].map((studentId) =>
       this.prisma.teacherClassEnrollment.upsert({
         where: { classId_studentId: { classId, studentId } },
         update: {},
@@ -185,6 +217,34 @@ export class TeacherOpsController {
     );
 
     return Promise.all(enrollmentPromises);
+  }
+
+  /**
+   * Remove a student from an instructional class
+   */
+  @Delete('classes/:id/students/:studentId')
+  @HttpCode(HttpStatus.OK)
+  async removeStudentFromClass(
+    @Req() req: any,
+    @Param('id') classId: string,
+    @Param('studentId') studentId: string,
+  ) {
+    await this.scopeAuth.assertTeacherClassScope(req.user.id, classId);
+    const deleted = await this.prisma.teacherClassEnrollment.deleteMany({
+      where: { classId, studentId },
+    });
+    return { removed: deleted.count };
+  }
+
+  /**
+   * Delete an instructional class (enrollments cascade-delete)
+   */
+  @Delete('classes/:id')
+  @HttpCode(HttpStatus.OK)
+  async deleteClass(@Req() req: any, @Param('id') classId: string) {
+    await this.scopeAuth.assertTeacherClassScope(req.user.id, classId);
+    await this.prisma.teacherClass.delete({ where: { id: classId } });
+    return { deleted: true, id: classId };
   }
 
   /**

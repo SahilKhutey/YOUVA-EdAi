@@ -37,4 +37,11 @@ describe('AnalyticsService', () => {
   it('should be defined', () => {
     expect(service).toBeDefined();
   });
+
+  it('does not return hardcoded fake upcoming tests or fallback recommendations', async () => {
+    expect(await service.getUpcomingTests('u1')).toEqual([]);
+    const prisma = (service as any).prisma;
+    prisma.userTopicMastery.findMany.mockResolvedValue([]);
+    expect(await service.getRecommendations('u1')).toEqual([]);
+  });
 });
